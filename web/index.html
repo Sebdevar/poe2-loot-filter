@@ -30,6 +30,7 @@
     </fieldset>
     <label class="check"><input type="checkbox" id="hidden" checked>Show hidden drops</label>
     <button type="button" class="link" id="openItems">Change one item</button>
+    <button type="button" class="link" id="openCheck">Check a drop</button>
   </div>
 </main>
 
@@ -51,6 +52,21 @@
     <fieldset id="treatment" hidden><legend></legend></fieldset>
     <button type="button" class="link" id="ownLook">Change its look</button>
     <fieldset class="chips" id="changedItems"><legend>Items you changed</legend></fieldset>
+  </form>
+  <form class="choices" id="check" hidden>
+    <button type="button" class="link back">Back to your build</button>
+    <h2 tabindex="-1">Check a drop</h2>
+    <p class="note">In the game, point at an item and press Ctrl+C. Then press Ctrl+V anywhere on this page.</p>
+    <textarea name="text" rows="7" placeholder="Item Class: ..." aria-label="Copied item" autocomplete="off" spellcheck="false"></textarea>
+    <div class="warnings" role="status"></div>
+    <div class="checked" hidden>
+      <div class="patch"></div>
+      <p class="verdict"></p>
+      <p class="note facts"></p>
+      <button type="button" class="link" name="look">Change this look</button>
+      <button type="button" class="link" name="treat">Treat this item differently</button>
+      <p class="note">This is the item as it is now. If you identified it, or added sockets or quality, it looked different when it dropped.</p>
+    </div>
   </form>
   <form class="choices" id="panel">
     <h2>Your build</h2>

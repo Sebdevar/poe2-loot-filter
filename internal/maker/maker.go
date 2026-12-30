@@ -264,7 +264,7 @@ func (m Maker) Download(s starter.Settings) (File, error) {
 	return File{Name: s.Name + ".filter", Text: header + text}, nil
 }
 
-// Call runs a request by name. Its input is JSON: the settings, or a text to search for. The answer is JSON too:
+// Call runs a request by name. Its input is JSON: the settings, a text to search for, or a CheckRequest. The answer is JSON too:
 // {"value": ...} or {"error": "..."}.
 func (m Maker) Call(name, input string) string {
 	value, err := m.call(name, input)
@@ -290,6 +290,13 @@ func (m Maker) call(name, input string) (any, error) {
 		var text string
 		err := json.Unmarshal([]byte(input), &text)
 		return m.Search(text), err
+	}
+	if name == "check" {
+		var request CheckRequest
+		if err := json.Unmarshal([]byte(input), &request); err != nil {
+			return nil, fmt.Errorf("reading the item: %w", err)
+		}
+		return m.Check(request)
 	}
 	var s starter.Settings
 	if err := json.Unmarshal([]byte(input), &s); err != nil {

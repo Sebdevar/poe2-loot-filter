@@ -198,6 +198,17 @@ func Looks(s Settings) map[string]Change {
 	return looks
 }
 
+// BlockLooks gives the look ID of every block in the filter's text, in order.
+func BlockLooks(s Settings) []string {
+	var looks []string
+	for _, section := range rules(s) {
+		for _, b := range section.blocks {
+			looks = append(looks, b.id)
+		}
+	}
+	return looks
+}
+
 func (b block) describe() Change {
 	s, show := b.style, !b.hide
 	fill, text, border := gameBackground, rgb(200, 200, 200), rgb(0, 0, 0)

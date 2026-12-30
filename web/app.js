@@ -1,4 +1,5 @@
 // Keeps the settings, and connects the controls to the engine and the drawing.
+import { showCheck } from "./check.js";
 import { buildEditor, readControl, showLook } from "./editor.js";
 import { loadEngine } from "./engine.js";
 import { element } from "./dom.js";
@@ -13,14 +14,16 @@ const drops = find("#drops");
 const panel = find("#panel");
 const editor = find("#editor");
 const items = find("#items");
+const check = find("#check");
 const finish = find("#finish");
 const result = find("#result");
 const notice = find("#kept");
 
-// What the side shows: the build, one look, or the single items.
+// What the side shows: the build, one look, the single items, or a drop to check.
 const BUILD = { view: "build" };
 const onLook = (look) => ({ view: "look", look });
 const onItem = (item) => ({ view: "items", item });
+const CHECK = { view: "check" };
 // The engine names the look of a single item like this.
 const itemLook = (name) => `item:${name}`;
 
@@ -87,8 +90,20 @@ async function start(ask) {
     panel.hidden = side.view !== "build";
     editor.hidden = side.view !== "look";
     items.hidden = side.view !== "items";
+    check.hidden = side.view !== "check";
     if (side.view === "look") showLook(editor, preview.looks[side.look], ownItem());
     if (side.view === "items") showItem(items, side.item, preview);
+    if (side.view === "check") checkDrop();
+  }
+
+  function checkDrop() {
+    const text = check.elements.text.value;
+    if (!text.trim()) return showCheck(check, {});
+    try {
+      showCheck(check, { checked: ask("check", { settings, text }) });
+    } catch (error) {
+      showCheck(check, { problem: error.message });
+    }
   }
 
   function showNotice() {
@@ -134,7 +149,7 @@ async function start(ask) {
     const previous = side;
     side = next;
     draw();
-    const shown = { build: panel, look: editor, items }[side.view];
+    const shown = { build: panel, look: editor, items, check }[side.view];
     shown.scrollTop = 0;
     if (side.view !== "build") shown.querySelector("h2").focus();
     else if (previous.look) drops.querySelector(`[data-look="${CSS.escape(previous.look)}"]`)?.focus();
@@ -184,12 +199,32 @@ async function start(ask) {
     if (chosen) open(onItem(chosen.value));
     else if (target.id === "ownLook") open(onLook(itemLook(side.item)));
   });
+  check.addEventListener("input", checkDrop);
+  check.addEventListener("click", ({ target }) => {
+    const drop = target.closest(".drop");
+    if (drop) open(onLook(drop.dataset.look));
+    else if (target.name === "look") open(onLook(target.value));
+    else if (target.name === "treat") open(onItem(target.value));
+  });
+  find("#openCheck").addEventListener("click", () => {
+    open(CHECK);
+    check.elements.text.focus();
+  });
+  // An item copied from the game can be pasted anywhere, except where the player is typing something else.
+  document.addEventListener("paste", (event) => {
+    const text = event.clipboardData.getData("text");
+    if (event.target === check.elements.text || !/^Rarity: /m.test(text)) return;
+    event.preventDefault();
+    check.elements.text.value = text;
+    open(CHECK);
+  });
+
   find("#openItems").addEventListener("click", () => {
     open(onItem());
     items.elements.search.focus();
   });
   for (const back of document.querySelectorAll(".back")) back.addEventListener("click", () => open(BUILD));
-  for (const form of [panel, editor, items]) form.addEventListener("submit", (event) => event.preventDefault());
+  for (const form of [panel, editor, items, check]) form.addEventListener("submit", (event) => event.preventDefault());
 
   finish.addEventListener("input", ({ target }) => change({ name: target.value.trim() }));
   finish.addEventListener("submit", (event) => {

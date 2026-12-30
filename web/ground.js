@@ -10,7 +10,8 @@ const BEAMS = {
 const SCALE = 0.78;
 const PILE_OFFSETS = [[0, 0], [9, 9], [-7, -7], [4, 11], [-10, -4], [6, 5]];
 
-function label({ look: id, name, caption, hidden, label: look }, selected) {
+/** Draws one label. */
+export function label({ look: id, name, caption, hidden, label: look }, selected) {
   const drop = element("button", {
     type: "button", className: hidden ? "drop hidden" : "drop", textContent: name, title: caption, ariaPressed: String(id === selected),
     style: {

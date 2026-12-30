@@ -12,3 +12,4 @@ All checked on 2026-12-30, when the game was at 1.0.1 Hotfix 8.
 | https://www.poewiki.net/wiki/Guide:Item_filter_guide | Matching rules. Written for the first game |
 | https://www.poe2wiki.net/wiki/Item_filter | PoE2 folder, history of filter features |
 | https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2 | Version 1.0.3b, to see which conditions work in PoE2 and to test the linter (MIT licence) |
+| Test files of [poe2-copilot](https://github.com/tiagoColli/poe2-copilot), [Sidekick](https://github.com/Sidekick-Poe/Sidekick) and [poe2-item-canvas-renderer](https://github.com/marconett/poe2-item-canvas-renderer) | The layout of items copied with Ctrl+C. Most examples are from before 1.0.0, but items copied from the game at 1.0.1 were read correctly too. Nothing was copied from these files |
