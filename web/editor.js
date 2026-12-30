@@ -18,7 +18,7 @@ function select(name, choices) {
 }
 
 /** Fills the editor with its controls. */
-export function buildEditor(editor, { size, solid, sound, volume, beams, icons }) {
+export function buildEditor(editor, { size, solid, sound, volume, beams, icons }, playable) {
   const sounds = [];
   for (let id = sound.min; id <= sound.max; id++) sounds.push({ id, label: id === 0 ? "Silent" : `Sound ${id}` });
   editor.querySelector(".controls").append(
@@ -31,16 +31,16 @@ export function buildEditor(editor, { size, solid, sound, volume, beams, icons }
       row("Solid", slider("solid", solid), element("output", { name: "solidValue" })),
       row("Size", slider("size", size), element("output", { name: "sizeValue" }))),
     element("fieldset", { name: "arrival" }, element("legend", {}, "When it drops"),
-      row("Sound", select("sound", sounds)),
+      row("Sound", select("sound", sounds), playable.length ? element("button", { type: "button", className: "link", name: "listen" }, "Listen") : ""),
       row("Volume", slider("volume", volume), element("output", { name: "volumeValue" })),
       row("Beam of light", select("beam", beams)),
       row("Minimap icon", select("icon", icons)),
-      element("p", { className: "note" }, "Sounds only play in the game.")),
+      element("p", { className: "note" }, playable.length ? "The game may play it a little louder or softer." : "Sounds only play in the game.")),
   );
 }
 
 /** Makes the editor show one look. Item is its item, if it belongs to a single one. */
-export function showLook(editor, { title, values, changed, warnings, items }, item) {
+export function showLook(editor, { title, values, changed, warnings, items }, item, playable) {
   const controls = editor.elements;
   editor.querySelector("h2").textContent = title;
   for (const [name, value] of Object.entries(values)) {
@@ -52,6 +52,7 @@ export function showLook(editor, { title, values, changed, warnings, items }, it
   controls.volumeValue.value = values.volume;
   controls.looks.disabled = controls.arrival.disabled = !values.show;
   controls.volume.disabled = values.sound === 0;
+  if (controls.listen) controls.listen.disabled = !playable.includes(values.sound);
   controls.reset.disabled = !changed;
   const group = editor.querySelector("#groupItems");
   group.hidden = !items;

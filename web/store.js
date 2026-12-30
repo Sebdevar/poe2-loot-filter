@@ -25,9 +25,20 @@ function write(key, value) {
 export const loadSettings = () => read(CURRENT);
 export const saveSettings = (settings) => write(CURRENT, settings);
 
-/** What was put aside: { reason, settings }, or null. */
+const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
+
+/** What was put aside: { reason, settings, shown }, or null. */
 export const loadKept = () => read(KEPT);
-export const keep = (reason, settings) => write(KEPT, { reason, settings });
+
+/** Puts the current settings aside before showing others, unless that would lose something better. */
+export function keepBefore(reason, current, next, defaults) {
+  if (!current || same(current, next) || same(current, defaults)) return;
+  const kept = read(KEPT);
+  if (kept?.reason === "link") return; // the player's own filter, from before they looked at someone else's
+  // If the current settings are only what was shown last, what was there before is still the one to keep.
+  const settings = kept && same(kept.shown, current) ? kept.settings : current;
+  write(KEPT, { reason, settings, shown: next });
+}
 export const forgetKept = () => write(KEPT, null);
 
 function through(bytes, transform) {

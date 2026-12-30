@@ -1,72 +1,130 @@
-# Not for playing. Each item plays a different alert sound, at the volume used for rare evasion armour.
-# Left out: 1, 2, 3 and 6 (used by the duelist filter), 4 and 8 (already tried).
+# Not for playing. The size of a stack of Scrolls of Wisdom chooses the alert sound: drop 5 to hear sound 5.
+# Everything else looks and sounds as the game has it.
+
+Show # sound 1
+    BaseType == "Scroll of Wisdom"
+    StackSize == 1
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 1 100
+
+Show # sound 2
+    BaseType == "Scroll of Wisdom"
+    StackSize == 2
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 2 100
+
+Show # sound 3
+    BaseType == "Scroll of Wisdom"
+    StackSize == 3
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 3 100
+
+Show # sound 4
+    BaseType == "Scroll of Wisdom"
+    StackSize == 4
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 4 100
 
 Show # sound 5
-    BaseType == "Leather Vest"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 5
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 5 55
+    PlayAlertSound 5 100
+
+Show # sound 6
+    BaseType == "Scroll of Wisdom"
+    StackSize == 6
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 6 100
 
 Show # sound 7
-    BaseType == "Emerald Ring"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 7
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 7 55
+    PlayAlertSound 7 100
+
+Show # sound 8
+    BaseType == "Scroll of Wisdom"
+    StackSize == 8
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 8 100
 
 Show # sound 9
-    BaseType == "Azure Amulet"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 9
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 9 55
+    PlayAlertSound 9 100
 
 Show # sound 10
-    BaseType == "Votive Raiment"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 10
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 10 55
+    PlayAlertSound 10 100
 
 Show # sound 11
-    BaseType == "Stacked Sabatons"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 11
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 11 55
+    PlayAlertSound 11 100
 
 Show # sound 12
-    BaseType == "Giant Mana Flask"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 12
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 12 55
+    PlayAlertSound 12 100
 
 Show # sound 13
-    BaseType == "Colossal Mana Flask"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 13
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 13 55
+    PlayAlertSound 13 100
 
 Show # sound 14
-    BaseType == "Colossal Life Flask"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 14
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 14 55
+    PlayAlertSound 14 100
 
 Show # sound 15
-    BaseType == "Chain Tiara"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 15
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 15 55
+    PlayAlertSound 15 100
 
 Show # sound 16
-    BaseType == "Barbed Spear"
+    BaseType == "Scroll of Wisdom"
+    StackSize == 16
     SetFontSize 36
     SetTextColor 255 255 255
     SetBorderColor 225 35 40
-    PlayAlertSound 16 55
+    PlayAlertSound 16 100

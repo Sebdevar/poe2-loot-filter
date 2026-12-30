@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
+<!-- The browser refuses to contact any other site for this page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loot filter maker for Path of Exile 2</title>
 <meta name="description" content="Make your own Path of Exile 2 loot filter: pick your build and colours, see your drops, download the file.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 
 <main class="ground" id="ground">
@@ -70,7 +72,8 @@
   </form>
   <form class="choices" id="panel">
     <h2>Your build</h2>
-    <p class="note">This decides what stands out. Everything else has a good default.</p>
+    <p class="note">This decides what stands out. Everything else has a good default. <button type="button" class="link" id="openFile">Open a filter you made here</button></p>
+    <input type="file" id="filterFile" accept=".filter" hidden>
     <div class="controls">
     <fieldset class="chips" id="weapons"><legend>Weapons</legend></fieldset>
     <fieldset class="chips" id="offHands"><legend>Off-hands</legend></fieldset>
@@ -92,7 +95,7 @@
       <p class="note">Gear with sockets or quality always shows.</p>
     </fieldset>
     <button type="button" class="link" id="startOver">Start over</button>
-    <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="LICENSE-repoe.txt">license</a>). The game's font and light differ a little from this page.</p>
+    <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="LICENSE-repoe.txt">license</a>). Fonts: Alegreya (<a href="fonts/OFL.txt">license</a>). The game's font and light differ a little from this page.</p>
     </div>
   </form>
   <form class="finish" id="finish">

@@ -2,11 +2,14 @@
 package site
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -17,6 +20,9 @@ func Build(root, out string) error {
 		return err
 	}
 	if err := os.CopyFS(out, os.DirFS(filepath.Join(root, "web"))); err != nil {
+		return err
+	}
+	if err := listSounds(out); err != nil {
 		return err
 	}
 	compile := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w", "-o", filepath.Join(out, "lootfilter.wasm"), "./cmd/lootfilter-web")
@@ -41,6 +47,29 @@ func Build(root, out string) error {
 		}
 	}
 	return nil
+}
+
+// listSounds writes sounds.json, which tells the page what it can play: the N of every sounds/N.mp3.
+// The page works without any.
+func listSounds(out string) error {
+	files, err := filepath.Glob(filepath.Join(out, "sounds", "*.mp3"))
+	if err != nil {
+		return err
+	}
+	ids := []int{}
+	for _, file := range files {
+		id, err := strconv.Atoi(strings.TrimSuffix(filepath.Base(file), ".mp3"))
+		if err != nil {
+			return fmt.Errorf("a sound file must be named after its number: %s", filepath.Base(file))
+		}
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(out, "sounds.json"), raw, 0o644)
 }
 
 // Serve shows the folder at an address like 127.0.0.1:8791 until it is stopped.

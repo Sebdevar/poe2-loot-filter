@@ -6,6 +6,7 @@ import { element } from "./dom.js";
 import { drawDrops } from "./ground.js";
 import { buildItems, showFound, showItem } from "./items.js";
 import { buildPanel, showSettings, showWarnings } from "./panel.js";
+import { loadSounds } from "./sound.js";
 import * as store from "./store.js";
 
 const find = (selector) => document.querySelector(selector);
@@ -30,7 +31,10 @@ const itemLook = (name) => `item:${name}`;
 const KEPT_MESSAGES = {
   link: "This filter came from a link. Your own is safe.",
   reset: "You started over. Your last filter is safe.",
+  file: "You opened a filter. The one you had before is safe.",
 };
+
+const LARGEST_FILTER = 5_000_000; // bytes; finished filters are far smaller
 
 function toggle(list, value) {
   return list.includes(value) ? list.filter((other) => other !== value) : [...list, value];
@@ -61,9 +65,7 @@ async function firstSettings(ask, defaults) {
     const linked = await store.takeLink();
     if (linked) {
       const shared = ask("restore", linked);
-      // Put the player's own filter aside, unless there is nothing to lose or an earlier link did it already.
-      const worthKeeping = mine && ![shared, defaults].some((other) => JSON.stringify(other) === JSON.stringify(mine));
-      if (worthKeeping && store.loadKept()?.reason !== "link") store.keep("link", mine);
+      store.keepBefore("link", mine, shared, defaults);
       store.saveSettings(shared);
       return { settings: shared, problem };
     }
@@ -75,6 +77,7 @@ async function firstSettings(ask, defaults) {
 
 async function start(ask) {
   const options = ask("options");
+  const sounds = await loadSounds();
   let { settings, problem } = await firstSettings(ask, options.start);
   let preview;
   let side = BUILD;
@@ -91,7 +94,7 @@ async function start(ask) {
     editor.hidden = side.view !== "look";
     items.hidden = side.view !== "items";
     check.hidden = side.view !== "check";
-    if (side.view === "look") showLook(editor, preview.looks[side.look], ownItem());
+    if (side.view === "look") showLook(editor, preview.looks[side.look], ownItem(), sounds.playable);
     if (side.view === "items") showItem(items, side.item, preview);
     if (side.view === "check") checkDrop();
   }
@@ -163,7 +166,7 @@ async function start(ask) {
   }
 
   buildPanel(panel, options);
-  buildEditor(editor, options.editor);
+  buildEditor(editor, options.editor, sounds.playable);
   buildItems(items, options.treatments);
   finish.elements.name.value = settings.name;
   find("#side").hidden = false;
@@ -184,8 +187,17 @@ async function start(ask) {
   });
 
   editor.addEventListener("input", ({ target }) => changeLook({ [target.name]: readControl(target) }));
+  const listen = () => {
+    const { sound, volume } = preview.looks[side.look].values;
+    sounds.play(sound, volume);
+  };
+  // When the player lets go of the slider, not at every step.
+  editor.addEventListener("change", ({ target }) => {
+    if (target.name === "sound" || target.name === "volume") listen();
+  });
   editor.addEventListener("click", ({ target }) => {
-    if (target.matches(".item-chip")) open(onItem(target.value));
+    if (target.name === "listen") listen();
+    else if (target.matches(".item-chip")) open(onItem(target.value));
     else if (target.id === "treat") open(onItem(ownItem()));
     else if (target.name === "reset") change({ changes: without(settings.changes, side.look) });
   });
@@ -249,8 +261,39 @@ async function start(ask) {
       field.select();
     }
   });
+  async function openFile(file) {
+    if (!file) return;
+    try {
+      if (file.size > LARGEST_FILTER) throw new Error("it is too large to be a filter");
+      const { settings: opened, edited } = ask("reopen", await file.text());
+      store.keepBefore("file", settings, opened, options.start);
+      replace(opened);
+      result.textContent = edited
+        ? `Opened ${file.name}. Someone changed it by hand: those changes are not shown here, and a new download will not have them.`
+        : `Opened ${file.name}. Change what you like, then download it again to replace the old file.`;
+    } catch (error) {
+      result.textContent = `${file.name} could not be opened: ${error.message}.`;
+    }
+  }
+  const picker = find("#filterFile");
+  find("#openFile").addEventListener("click", () => picker.click());
+  picker.addEventListener("change", async () => {
+    await openFile(picker.files[0]);
+    picker.value = ""; // so the same file can be chosen again
+  });
+  // A file can also be dropped anywhere on the page.
+  const hasFile = (event) => event.dataTransfer?.types.includes("Files");
+  document.addEventListener("dragover", (event) => {
+    if (hasFile(event)) event.preventDefault();
+  });
+  document.addEventListener("drop", (event) => {
+    if (!hasFile(event)) return;
+    event.preventDefault();
+    openFile(event.dataTransfer.files[0]);
+  });
+
   find("#startOver").addEventListener("click", () => {
-    if (store.loadKept()?.reason !== "link") store.keep("reset", settings);
+    store.keepBefore("reset", settings, options.start, options.start);
     replace(options.start);
   });
   find("#restoreKept").addEventListener("click", () => {

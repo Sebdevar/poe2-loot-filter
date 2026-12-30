@@ -141,3 +141,5 @@ input[type=search] { width: 100%; padding: 7px 10px; background: var(--stone-up)
   .drop { font-size: calc(var(--size) * .8); }
   header, #drops, .choices, .views, .finish { padding-left: 16px; padding-right: 16px; }
 }
+.row .link, .note .link { margin: 0; }
+.row .link:disabled { visibility: hidden; }

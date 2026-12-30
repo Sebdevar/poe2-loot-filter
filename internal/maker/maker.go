@@ -254,17 +254,20 @@ func (m Maker) Search(text string) []Found {
 	return found
 }
 
-// Download gives the finished filter, after the same checks as a build.
+// Download gives the finished filter, after the same checks as a build. Reopen can read it again.
 func (m Maker) Download(s starter.Settings) (File, error) {
 	text, err := starter.Checked(s, m.data)
 	if err != nil {
 		return File{}, err
 	}
 	header := fmt.Sprintf("# Made with poe2-loot-filter, for game data %s.\n\n", m.data.Version)
-	return File{Name: s.Name + ".filter", Text: header + text}, nil
+	if text, err = withSettings(header+text, s); err != nil {
+		return File{}, err
+	}
+	return File{Name: s.Name + ".filter", Text: text}, nil
 }
 
-// Call runs a request by name. Its input is JSON: the settings, a text to search for, or a CheckRequest. The answer is JSON too:
+// Call runs a request by name. Its input is JSON: the settings, a text, or a CheckRequest. The answer is JSON too:
 // {"value": ...} or {"error": "..."}.
 func (m Maker) Call(name, input string) string {
 	value, err := m.call(name, input)
@@ -286,10 +289,15 @@ func (m Maker) call(name, input string) (any, error) {
 	if name == "restore" {
 		return m.Restore([]byte(input))
 	}
-	if name == "search" {
+	if name == "search" || name == "reopen" {
 		var text string
-		err := json.Unmarshal([]byte(input), &text)
-		return m.Search(text), err
+		if err := json.Unmarshal([]byte(input), &text); err != nil {
+			return nil, fmt.Errorf("reading the text: %w", err)
+		}
+		if name == "reopen" {
+			return m.Reopen(text)
+		}
+		return m.Search(text), nil
 	}
 	if name == "check" {
 		var request CheckRequest

@@ -53,7 +53,9 @@ Claude cannot hear them, so never describe one. What the duelist player chose is
 | Jackpot, valuable, crafting currency | 6 at 160, 1 at 100, 2 at 40 |
 | Uncut gems | 2 at 40 |
 
-To let someone compare sounds, use `filters/sound-test/`. Change its item names to things they carry, so they can drop them one by one.
+To let someone compare sounds in the game, use `filters/sound-test/`: the size of a dropped stack of Scrolls of Wisdom chooses the sound.
+
+The web page can play them too, from `web/sounds/1.mp3` to `16.mp3`, recorded in the game at volume 100 with that filter. It offers only the sounds that are there. They belong to Grinding Gear Games: never unpack them from the game or copy them from another site, and remove them if asked.
 
 ## Trying a look
 
