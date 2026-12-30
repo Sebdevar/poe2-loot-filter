@@ -28,5 +28,6 @@
 | Validating through the official interface | It exists (`POST /item-filter?validate=true`) but needs a registered application, and Grinding Gear Games says it cannot process new applications right now |
 | Filtering on modifier values or rolls | There is no such condition. `HasExplicitMod` sees names, not numbers |
 | Filtering unidentified items by their modifiers | Only `UnidentifiedItemTier` is available |
+| Changing the shape of labels, or using images in them | A label is always a rectangle. Only its size, text colour, border colour, background colour and transparency can change |
 | Live prices inside the filter | A filter is a static file. New prices need a rebuild and a reload |
 | Reading or changing the running game | Against the terms of use, and grounds for account termination |

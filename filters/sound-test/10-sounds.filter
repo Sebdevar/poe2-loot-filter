@@ -1,0 +1,72 @@
+# Not for playing. Each item plays a different alert sound, at the volume used for rare evasion armour.
+# Left out: 1, 2, 3 and 6 (used by the duelist filter), 4 and 8 (already tried).
+
+Show # sound 5
+    BaseType == "Leather Vest"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 5 55
+
+Show # sound 7
+    BaseType == "Emerald Ring"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 7 55
+
+Show # sound 9
+    BaseType == "Azure Amulet"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 9 55
+
+Show # sound 10
+    BaseType == "Votive Raiment"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 10 55
+
+Show # sound 11
+    BaseType == "Stacked Sabatons"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 11 55
+
+Show # sound 12
+    BaseType == "Giant Mana Flask"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 12 55
+
+Show # sound 13
+    BaseType == "Colossal Mana Flask"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 13 55
+
+Show # sound 14
+    BaseType == "Colossal Life Flask"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 14 55
+
+Show # sound 15
+    BaseType == "Chain Tiara"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 15 55
+
+Show # sound 16
+    BaseType == "Barbed Spear"
+    SetFontSize 36
+    SetTextColor 255 255 255
+    SetBorderColor 225 35 40
+    PlayAlertSound 16 55

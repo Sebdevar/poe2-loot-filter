@@ -1,0 +1,54 @@
+# Only the last block of this file hides anything. Everything it does not match is shown.
+# Magic items are steel blue. The ones for the build come first, so quality or sockets never cost them the red border.
+
+Show # magic weapons for the build
+    Class == "Two Hand Swords" "Spears" "Bucklers"
+    Rarity Magic
+    SetBorderColor 150 44 50
+    SetFontSize 28
+    SetTextColor 150 176 240
+    SetBackgroundColor 0 0 0 185
+
+Show # magic evasion or armour + evasion
+    Class == "Body Armours" "Helmets" "Gloves" "Boots"
+    Rarity Magic
+    BaseEvasion > 0
+    BaseEnergyShield 0
+    SetBorderColor 150 44 50
+    SetFontSize 28
+    SetTextColor 150 176 240
+    SetBackgroundColor 0 0 0 185
+
+Show # magic with sockets: scrap or improve
+    Class == "Body Armours" "Helmets" "Gloves" "Boots" "Bucklers" "Tower Shields" "Crest Shields" "Targes" "Foci" "Quivers" "Bows" "Crossbows" "Daggers" "One Hand Maces" "One Hand Swords" "Quarterstaves" "Sceptres" "Spears" "Staves" "Talismans" "Traps" "Two Hand Maces" "Two Hand Swords" "Wands"
+    Rarity Magic
+    Sockets > 0
+    SetBorderColor 110 98 88
+    SetFontSize 27
+    SetTextColor 118 140 196
+    SetBackgroundColor 0 0 0 185
+
+Show # magic with quality: scrap or improve
+    Class == "Body Armours" "Helmets" "Gloves" "Boots" "Bucklers" "Tower Shields" "Crest Shields" "Targes" "Foci" "Quivers" "Bows" "Crossbows" "Daggers" "One Hand Maces" "One Hand Swords" "Quarterstaves" "Sceptres" "Spears" "Staves" "Talismans" "Traps" "Two Hand Maces" "Two Hand Swords" "Wands"
+    Rarity Magic
+    Quality > 0
+    SetBorderColor 110 98 88
+    SetFontSize 27
+    SetTextColor 118 140 196
+    SetBackgroundColor 0 0 0 185
+
+Show # sockets: scrap or improve
+    Class == "Body Armours" "Helmets" "Gloves" "Boots" "Bucklers" "Tower Shields" "Crest Shields" "Targes" "Foci" "Quivers" "Bows" "Crossbows" "Daggers" "One Hand Maces" "One Hand Swords" "Quarterstaves" "Sceptres" "Spears" "Staves" "Talismans" "Traps" "Two Hand Maces" "Two Hand Swords" "Wands"
+    Sockets > 0
+    SetBorderColor 110 98 88
+    SetFontSize 27
+
+Show # quality: scrap or improve
+    Class == "Body Armours" "Helmets" "Gloves" "Boots" "Bucklers" "Tower Shields" "Crest Shields" "Targes" "Foci" "Quivers" "Bows" "Crossbows" "Daggers" "One Hand Maces" "One Hand Swords" "Quarterstaves" "Sceptres" "Spears" "Staves" "Talismans" "Traps" "Two Hand Maces" "Two Hand Swords" "Wands"
+    Quality > 0
+    SetBorderColor 110 98 88
+    SetFontSize 27
+
+Hide # plain white gear, and plain magic gear for other builds
+    Class == "Body Armours" "Helmets" "Gloves" "Boots" "Bucklers" "Tower Shields" "Crest Shields" "Targes" "Foci" "Quivers" "Bows" "Crossbows" "Daggers" "One Hand Maces" "One Hand Swords" "Quarterstaves" "Sceptres" "Spears" "Staves" "Talismans" "Traps" "Two Hand Maces" "Two Hand Swords" "Wands"
+    Rarity Normal Magic

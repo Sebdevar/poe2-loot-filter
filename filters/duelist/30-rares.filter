@@ -1,0 +1,52 @@
+# Text colour always shows the rarity. A dark red tinted background is only ever used for the build.
+# The build: two handed swords, spear and buckler, evasion or armour + evasion.
+
+Show # rare weapons for the build
+    Class == "Two Hand Swords" "Spears" "Bucklers"
+    Rarity Rare
+    SetFontSize 33
+    SetTextColor 240 216 128
+    SetBorderColor 214 40 44
+    SetBackgroundColor 58 4 10 205
+    PlayAlertSound 16 75
+    PlayEffect Red Temp
+    MinimapIcon 1 Red Raindrop
+
+Show # rare pure evasion armour, the goal
+    Class == "Body Armours" "Helmets" "Gloves" "Boots"
+    Rarity Rare
+    BaseEvasion > 0
+    BaseArmour 0
+    BaseEnergyShield 0
+    SetFontSize 32
+    SetTextColor 240 216 128
+    SetBorderColor 180 34 38
+    SetBackgroundColor 38 4 8 200
+    PlayAlertSound 11 55
+    MinimapIcon 1 Red Raindrop
+
+Show # rare armour + evasion, a step below
+    Class == "Body Armours" "Helmets" "Gloves" "Boots"
+    Rarity Rare
+    BaseEvasion > 0
+    BaseEnergyShield 0
+    SetFontSize 30
+    SetTextColor 240 216 128
+    SetBorderColor 120 32 34
+    SetBackgroundColor 20 4 6 195
+    MinimapIcon 2 Red Raindrop
+
+Show # rare jewellery and jewels, any build can use these
+    Class == "Rings" "Amulets" "Belts" "Jewels"
+    Rarity Rare
+    SetFontSize 30
+    SetTextColor 240 216 128
+    SetBorderColor 132 38 40
+    PlayAlertSound 12 40
+    MinimapIcon 2 Red Raindrop
+
+Show # other rare gear: quiet, but easy to click
+    Class == "Body Armours" "Helmets" "Gloves" "Boots" "Tower Shields" "Crest Shields" "Targes" "Foci" "Quivers" "Bows" "Crossbows" "Daggers" "One Hand Maces" "One Hand Swords" "Quarterstaves" "Sceptres" "Staves" "Talismans" "Traps" "Two Hand Maces" "Wands"
+    Rarity Rare
+    SetFontSize 26
+    SetTextColor 176 160 104

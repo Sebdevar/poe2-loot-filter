@@ -1,0 +1,29 @@
+# Tiers follow poe.ninja prices for Conquerors of Wraeclast on 2026-12-30.
+
+Show # jackpot: worth over 100 Exalted Orbs
+    BaseType == "Mirror of Kalandra" "Hinekora's Lock" "Perfect Chaos Orb" "Fracturing Orb" "Orb of Extraction" "Perfect Exalted Orb" "Architect's Orb" "Vaal Catalysing Infuser" "Vaal Cultivation Orb" "Divine Orb" "Vaal Blacksmith's Infuser" "Core Destabiliser" "Orb of Annulment" "Crystallised Corruption" "Kamasa's Orb of Sacrifice" "Perfect Jeweller's Orb"
+    SetFontSize 40
+    SetTextColor 132 8 16
+    SetBorderColor 132 8 16
+    SetBackgroundColor 232 222 202 255
+    PlayAlertSound 6 160
+    PlayEffect Red
+    MinimapIcon 0 Red Star
+
+Show # valuable: worth 10 to 100 Exalted Orbs
+    BaseType == "Greater Chaos Orb" "Cryptic Key" "Ancient Infuser" "Perfect Orb of Augmentation" "Vaal Armourer's Infuser" "Kopec's Orb of Sacrifice" "Chaos Orb" "Perfect Regal Orb" "Yugul's Orb of Sacrifice" "Perfect Orb of Transmutation"
+    SetFontSize 35
+    SetTextColor 232 222 202
+    SetBorderColor 200 186 160
+    SetBackgroundColor 34 20 18 205
+    PlayAlertSound 1 100
+    PlayEffect Red
+    MinimapIcon 0 Red Circle
+
+Show # good for crafting
+    BaseType == "Exalted Orb" "Greater Exalted Orb" "Regal Orb" "Greater Regal Orb" "Orb of Chance" "Yaomac's Orb of Sacrifice" "Gemcutter's Prism" "Vaal Orb" "Greater Jeweller's Orb" "Orb of Alchemy" "Artificer's Orb"
+    SetFontSize 30
+    SetTextColor 212 200 178
+    SetBorderColor 112 92 74
+    PlayAlertSound 2 40
+    MinimapIcon 2 Red Circle
