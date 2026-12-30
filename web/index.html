@@ -11,8 +11,13 @@
 <main class="ground" id="ground">
   <header>
     <h1>Loot filter maker</h1>
-    <p>This is how your drops will look. The game's font and light differ a little.</p>
+    <p>This is how your drops will look. Click one to change it.</p>
   </header>
+  <div class="notice" id="kept" role="status" hidden>
+    <span></span>
+    <button type="button" class="link" id="restoreKept">Back to mine</button>
+    <button type="button" class="link" id="forgetKept">Keep this one</button>
+  </div>
   <div id="drops" aria-live="off"><p class="loading">Loading the game's items...</p></div>
   <div class="views">
     <fieldset class="chips"><legend>View</legend>
@@ -24,13 +29,33 @@
       <label class="chip"><input type="radio" name="ground" value="sand">Sand</label>
     </fieldset>
     <label class="check"><input type="checkbox" id="hidden" checked>Show hidden drops</label>
+    <button type="button" class="link" id="openItems">Change one item</button>
   </div>
 </main>
 
-<form class="panel" id="panel" hidden>
-  <div class="choices">
+<aside class="panel" id="side" hidden>
+  <form class="choices" id="editor" hidden>
+    <button type="button" class="link back">Back to your build</button>
+    <h2 tabindex="-1"></h2>
+    <div class="controls"></div>
+    <fieldset class="chips" id="groupItems"><legend>Items in this group</legend></fieldset>
+    <button type="button" class="link" id="treat">Treat this item differently</button>
+    <button type="button" class="link" name="reset">Reset to the default look</button>
+  </form>
+  <form class="choices" id="items" hidden>
+    <button type="button" class="link back">Back to your build</button>
+    <h2 tabindex="-1">Change one item</h2>
+    <p class="note">Move it to another currency group, give it its own look, or hide it.</p>
+    <input type="search" name="search" placeholder="Type part of a name, such as exalted" aria-label="Item name" autocomplete="off" spellcheck="false">
+    <ul class="found"></ul>
+    <fieldset id="treatment" hidden><legend></legend></fieldset>
+    <button type="button" class="link" id="ownLook">Change its look</button>
+    <fieldset class="chips" id="changedItems"><legend>Items you changed</legend></fieldset>
+  </form>
+  <form class="choices" id="panel">
     <h2>Your build</h2>
     <p class="note">This decides what stands out. Everything else has a good default.</p>
+    <div class="controls">
     <fieldset class="chips" id="weapons"><legend>Weapons</legend></fieldset>
     <fieldset class="chips" id="offHands"><legend>Off-hands</legend></fieldset>
     <fieldset class="chips" id="defences"><legend>Armour</legend>
@@ -42,7 +67,7 @@
       <div class="warnings" id="accentWarnings" role="status"></div>
     </fieldset>
     <fieldset id="texts"><legend>Text colours</legend>
-      <p class="note">Tell you what kind of drop it is.</p>
+      <p class="note">Tell you what kind of drop it is. To change one label only, click it instead.</p>
       <div class="texts"></div>
       <div class="warnings" id="textWarnings" role="status"></div>
       <button type="button" class="link" id="resetText">Reset text colours</button>
@@ -50,15 +75,20 @@
     <fieldset id="hide"><legend>Hide</legend>
       <p class="note">Gear with sockets or quality always shows.</p>
     </fieldset>
-    <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="LICENSE-repoe.txt">license</a>).</p>
-  </div>
-  <div class="finish">
+    <button type="button" class="link" id="startOver">Start over</button>
+    <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="LICENSE-repoe.txt">license</a>). The game's font and light differ a little from this page.</p>
+    </div>
+  </form>
+  <form class="finish" id="finish">
     <p id="summary"></p>
     <label class="name">File name <input id="name" autocomplete="off" spellcheck="false" maxlength="40"></label>
-    <button class="main">Download filter</button>
+    <div class="go">
+      <button class="main">Download filter</button>
+      <button type="button" class="side" id="copyLink">Copy link</button>
+    </div>
     <p id="result" role="status"></p>
-  </div>
-</form>
+  </form>
+</aside>
 
 <script src="wasm_exec.js"></script>
 <script type="module" src="app.js"></script>

@@ -7,7 +7,7 @@ function chip(name, value, label) {
 
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
-/** Fills the panel with the choices, and shows it. */
+/** Fills the panel with the choices. */
 export function buildPanel(panel, options) {
   const find = (selector) => panel.querySelector(selector);
   find("#weapons").append(...options.weapons.map((name) => chip("gear", name, name)));
@@ -24,7 +24,6 @@ export function buildPanel(panel, options) {
   find("#hide .note").before(...options.hide.map(({ id, label }) =>
     element("label", { className: "check" }, element("input", { type: "radio", name: "hide", value: id }), label)));
   find("#data").textContent = options.data;
-  panel.hidden = false;
 }
 
 /** Makes the controls show the settings. */
@@ -41,9 +40,8 @@ export function showSettings(panel, options, settings) {
   for (const radio of panel.querySelectorAll("[name=hide]")) radio.checked = radio.value === settings.hide;
 }
 
-/** Shows what the engine says about the settings. */
-export function showPreview(panel, { summary, missing, warnings }) {
-  panel.querySelector("#summary").textContent = missing || summary;
+/** Shows what the engine says about the colours. */
+export function showWarnings(panel, warnings) {
   for (const [id, messages] of [["accentWarnings", warnings.accent], ["textWarnings", warnings.text]]) {
     panel.querySelector(`#${id}`).replaceChildren(...(messages ?? []).map((text) => element("p", {}, text)));
   }

@@ -1,8 +1,10 @@
 package starter
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -82,6 +84,13 @@ func TestCreateRefusesBadSettings(t *testing.T) {
 		"repeated defence": func(s *Settings) { s.Defences = []string{"armour", "armour"} },
 		"unknown hide":     func(s *Settings) { s.Hide = "all" },
 		"unknown icon":     func(s *Settings) { s.Icon = "Skull" },
+		"unknown item":     func(s *Settings) { s.Items = map[string]string{"Mud Orb": TreatOwn} },
+		"quote in an item": func(s *Settings) { s.Items = map[string]string{"x\"\nHide": TreatOwn} },
+		"odd treatment":    func(s *Settings) { s.Items = map[string]string{"Chaos Orb": "eat"} },
+		"look of no item":  func(s *Settings) { s.Changes = map[string]Change{ItemLook("Chaos Orb"): {}} },
+		"unknown look":     func(s *Settings) { s.Changes = map[string]Change{"mud": {}} },
+		"huge size":        func(s *Settings) { n := 99; s.Changes = map[string]Change{LookRare: {Size: &n}} },
+		"unknown beam":     func(s *Settings) { b := "x"; s.Changes = map[string]Change{LookRare: {Beam: &b}} },
 		"unknown text":     func(s *Settings) { s.Theme.Text = map[string]palette.Color{"mud": {}} },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -117,10 +126,10 @@ func TestAccentMeansTheBuild(t *testing.T) {
 	}
 	for _, rarity := range []string{"Magic", "Rare", "Unique"} {
 		for base, build := range map[string]bool{
-			firstOfClass(data, "Wands"):                 true,
-			firstArmour(data, "Boots", "energy-shield"): true,
-			firstOfClass(data, "Bows"):                  false,
-			firstArmour(data, "Boots", "armour"):        false,
+			usualItems{data: data}.ofClass("Wands"):       true,
+			usualItems{data: data}.boots("energy-shield"): true,
+			usualItems{data: data}.ofClass("Bows"):        false,
+			usualItems{data: data}.boots("armour"):        false,
 		} {
 			item := filter.Item{"BaseType": base, "Rarity": rarity}
 			if got := draw("red", item) != draw("purple", item); got != build {
@@ -169,31 +178,138 @@ func label(t *testing.T, s Settings, item filter.Item, data *gamedata.Data) look
 	return look.Of(got.Styles, item["Rarity"], "")
 }
 
-// The samples must show every rule, or the preview keeps something from the player.
-func TestSamplesReachEveryLook(t *testing.T) {
+// Every look needs a sample with that look, or the player cannot see and change it.
+func TestSamplesHaveTheirLook(t *testing.T) {
 	data := load(t)
 	s := witch(t)
 	s.Defences = []string{"energy-shield", "evasion"}
+	blocks := map[int]string{} // look by line
 	text, err := Text(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[look.Label]bool{}
+	parsed := filter.Parse(text).Blocks
+	for _, section := range rules(s) {
+		for _, b := range section.blocks {
+			blocks[parsed[len(blocks)].Line] = b.id
+		}
+	}
+	missing := maps.Clone(LookNames)
 	for _, sample := range Samples(s, data) {
 		got, err := filter.Explain(text, sample.Item, data)
 		if err != nil {
 			t.Fatal(err)
 		}
-		seen[look.Of(got.Styles, "", "")] = true
-	}
-	for _, section := range rules(s) {
-		for _, b := range section.blocks {
-			styles := filter.Parse(b.text()).Blocks[0].Styles(data)
-			// Magic items with sockets or quality look like the white ones, with blue text.
-			if !b.hide && !seen[look.Of(styles, "", "")] && !slices.Contains(b.when, "Rarity Magic") {
-				t.Errorf("no sample shows: %s", b.comment)
-			}
+		if block, _ := got.Decider(); blocks[block.Line] != sample.Look {
+			t.Errorf("%s: has look %q, want %q", sample.Caption, blocks[block.Line], sample.Look)
 		}
+		delete(missing, sample.Look)
+	}
+	if len(missing) > 0 {
+		t.Errorf("no sample for %v", missing)
+	}
+}
+
+func TestChanges(t *testing.T) {
+	data := load(t)
+	s := witch(t)
+	pink, size, solid, silent, hidden, always, moon := color(t, "pink"), 20, 100, 0, false, BeamAlways, "Moon"
+	s.Changes = map[string]Change{
+		LookRare:       {Text: &pink, Size: &size, Solid: &solid, Beam: &always, Icon: &moon},
+		LookRareWeapon: {Sound: &silent, Show: &hidden},
+	}
+	text, err := Checked(s, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	explain := func(base string) filter.Explanation {
+		got, err := filter.Explain(text, filter.Item{"BaseType": base, "Rarity": "Rare"}, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	want := []filter.Style{
+		{Keyword: "SetFontSize", Value: "20"}, {Keyword: "SetTextColor", Value: channels(pink)},
+		{Keyword: "SetBackgroundColor", Value: "0 0 0 255"}, {Keyword: "PlayEffect", Value: "Pink"},
+		{Keyword: "MinimapIcon", Value: "1 Pink Moon"},
+	}
+	if got := explain(usualItems{data: data}.ofClass("Bows")); !slices.Equal(got.Styles, want) {
+		t.Errorf("got %v, want %v", got.Styles, want)
+	}
+	if got := explain(usualItems{data: data}.ofClass("Wands")); got.Result() != "Hide" || len(got.Styles) > 0 {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestSingleItems(t *testing.T) {
+	data := load(t)
+	s := witch(t)
+	size := 45
+	s.Items = map[string]string{
+		"Chaos Orb": LookJackpot, "Divine Orb": TreatNormal, "Exalted Orb": TreatOwn, "Scroll of Wisdom": TreatHide,
+		"Sapphire Ring": TreatOwn, "Regal Orb": LookCrafting,
+	}
+	s.Changes = map[string]Change{ItemLook("Exalted Orb"): {Size: &size}}
+	text, err := Checked(s, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for base, want := range map[string]string{
+		"Chaos Orb": "40", "Divine Orb": "28", "Exalted Orb": "45", "Scroll of Wisdom": "hidden", "Regal Orb": "30",
+	} {
+		got, err := filter.Explain(text, filter.Item{"BaseType": base}, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		size := "hidden"
+		if len(got.Styles) > 0 {
+			size = got.Styles[0].Value
+		}
+		if size != want {
+			t.Errorf("%s: got %s, want %s", base, size, want)
+		}
+	}
+	if got := s.ChangedItems(); slices.Contains(got, "Regal Orb") || len(got) != 5 {
+		t.Errorf("got %v", got)
+	}
+	seen := map[string]int{}
+	for _, sample := range Samples(s, data) {
+		seen[sample.Look]++
+		if sample.Item["BaseType"] == "Sapphire Ring" && sample.Look != ItemLook("Sapphire Ring") {
+			t.Error("an item with its own look stands for its kind")
+		}
+	}
+	for _, look := range []string{LookValuable, LookRareJewellery, LookOther, ItemLook("Exalted Orb"), ItemLook("Scroll of Wisdom")} {
+		if seen[look] != 1 {
+			t.Errorf("%s: %d samples", look, seen[look])
+		}
+	}
+}
+
+// Emptying a group must not leave a block that matches everything or nothing.
+func TestEmptyCurrencyGroup(t *testing.T) {
+	data := load(t)
+	s := witch(t)
+	s.Items = map[string]string{}
+	for _, name := range currencyGroups[0].items {
+		s.Items[name] = TreatNormal
+	}
+	if _, err := Checked(s, data); err != nil {
+		t.Error(err)
+	}
+	if _, ok := Looks(s)[LookJackpot]; ok {
+		t.Error("the empty group still has a rule")
+	}
+}
+
+// Sending every value of a look back as a change must not alter the filter.
+func TestLooksDescribeTheFilter(t *testing.T) {
+	s := witch(t)
+	before := Looks(s)
+	s.Changes = Looks(s)
+	if after := Looks(s); !reflect.DeepEqual(before, after) {
+		t.Error("a look changed when nothing was edited")
 	}
 }
 

@@ -23,5 +23,5 @@ Personal project. The goal is filters written by the user and Claude together, n
 - `docs/style-guide.md`: how labels should look and sound, learned in game. Read it before changing a look
 - `filters/<name>/preferences.md`: what that player wants. Read it before any design decision, and never apply one player's taste to another's filter
 - `internal/starter/rules.go`: what `new` and the web page create. It changes future filters only
-- `web/`: the web page. It only draws: anything about filters or colours belongs in Go, behind `internal/maker`
+- `web/`: the web page, for computers (portrait side screens too), not phones. It only draws: anything about filters or colours belongs in Go, behind `internal/maker`
 - `docs/sources.md`: where the facts came from

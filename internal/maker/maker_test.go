@@ -2,12 +2,15 @@ package maker
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
 	snapshots "github.com/Sebdevar/poe2-loot-filter/data"
 	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
 	"github.com/Sebdevar/poe2-loot-filter/internal/gamedata"
+	"github.com/Sebdevar/poe2-loot-filter/internal/palette"
+	"github.com/Sebdevar/poe2-loot-filter/internal/starter"
 )
 
 func open(t *testing.T) (Maker, *gamedata.Data) {
@@ -77,6 +80,68 @@ func TestFromOptionsToDownload(t *testing.T) {
 	}
 	if problems := filter.Lint(file.Text, data); len(problems) > 0 {
 		t.Errorf("problems: %v", problems)
+	}
+}
+
+func TestChangingOneLook(t *testing.T) {
+	m, _ := open(t)
+	s := m.Options().Start
+	s.Gear, s.Defences = []string{"Bows"}, []string{"evasion"}
+	before, err := m.Preview(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, look := range before.Looks {
+		if look.Changed || len(look.Warnings) > 0 || look.Title == "" {
+			t.Errorf("%s: a default look has %+v", id, look)
+		}
+	}
+	dark, hide := palette.Color{R: 30}, false
+	s.Changes[starter.LookRare] = starter.Change{Text: &dark}
+	s.Changes[starter.LookQuest] = starter.Change{Show: &hide}
+	after, err := m.Preview(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{starter.LookRare, starter.LookQuest} {
+		if look := after.Looks[id]; !look.Changed || len(look.Warnings) != 1 {
+			t.Errorf("%s: got %+v", id, look)
+		}
+	}
+	if !strings.Contains(after.Summary, "quest items") {
+		t.Errorf("got %q", after.Summary)
+	}
+}
+
+func TestSearch(t *testing.T) {
+	m, data := open(t)
+	var found []Found
+	if message := call(t, m, "search", `"exalted"`, &found); message != "" || len(found) == 0 || found[0].Class == "" {
+		t.Errorf("got %v, %q", found, message)
+	}
+	if got := m.Search(" "); len(got) > 0 {
+		t.Errorf("an empty search found %d items", len(got))
+	}
+	for _, item := range m.Search("e") {
+		if _, removed := data.Removed[item.Name]; removed || strings.Contains(item.Name, `"`) {
+			t.Errorf("%s cannot drop or be named", item.Name)
+		}
+	}
+}
+
+func TestSingleItemsInThePreview(t *testing.T) {
+	m, _ := open(t)
+	s := m.Options().Start
+	s.Items = map[string]string{"Chaos Orb": starter.LookJackpot, "Gold": starter.TreatHide}
+	got, err := m.Preview(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got.Looks[starter.LookJackpot].Items, "Chaos Orb") || got.Treatments["Chaos Orb"] != starter.LookJackpot {
+		t.Error("the moved orb is not in its new group")
+	}
+	if !slices.Equal(got.Changed, []string{"Chaos Orb", "Gold"}) || !strings.Contains(got.Summary, "Gold") {
+		t.Errorf("got %v, %q", got.Changed, got.Summary)
 	}
 }
 

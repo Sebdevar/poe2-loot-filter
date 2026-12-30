@@ -126,16 +126,11 @@ func (a app) find(args []string) error {
 	if err != nil {
 		return err
 	}
-	word, count := strings.ToLower(strings.Join(args, " ")), 0
-	for _, name := range a.data.ItemNames {
+	found := a.data.Find(strings.Join(args, " "))
+	count := len(found)
+	for _, name := range found[:max(0, min(count, *limit))] {
 		item := a.data.Items[name]
 		classes := strings.Join(item.Classes, ", ")
-		if !strings.Contains(strings.ToLower(name), word) && !strings.Contains(strings.ToLower(classes), word) {
-			continue
-		}
-		if count++; count > *limit {
-			continue
-		}
 		removed := ""
 		if patch, ok := a.data.Removed[name]; ok {
 			removed = "  REMOVED in " + patch

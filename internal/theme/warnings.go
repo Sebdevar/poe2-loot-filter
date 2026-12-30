@@ -14,8 +14,9 @@ type Warnings struct {
 }
 
 const (
-	minContrast = 4.5 // the usual minimum for text
-	lookAlike   = 45  // colour distance below which two texts are easily mixed up
+	// MinContrast is the usual minimum for text.
+	MinContrast = 4.5
+	lookAlike   = 45 // colour distance below which two texts are easily mixed up
 )
 
 // darkLabel is about what a black label looks like in the game.
@@ -50,7 +51,7 @@ func (t Theme) accentWarnings() []string {
 func (t Theme) textWarnings() []string {
 	var warnings []string
 	for _, k := range TextKinds {
-		if palette.Contrast(t.TextColor(k.ID), darkLabel) < minContrast {
+		if palette.Contrast(t.TextColor(k.ID), darkLabel) < MinContrast {
 			warnings = append(warnings, k.Label+" text is hard to read on dark labels.")
 		}
 	}

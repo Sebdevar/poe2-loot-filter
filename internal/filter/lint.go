@@ -13,12 +13,14 @@ import (
 
 var (
 	colours    = strings.Fields("Red Green Blue Brown White Yellow Cyan Grey Orange Pink Purple")
-	shapes     = strings.Fields("Circle Diamond Hexagon Square Star Triangle Cross Moon Raindrop Kite Pentagon UpsideDownHouse")
 	rarities   = strings.Fields("Normal Magic Rare Unique") // in order of rarity
 	influences = strings.Fields("Shaper Elder Crusader Hunter Redeemer Warlord None")
 
 	socketPattern = regexp.MustCompile(`^\d*[RGBADW]*$`)
 )
+
+// Shapes are the minimap icons the game offers.
+var Shapes = strings.Fields("Circle Diamond Hexagon Square Star Triangle Cross Moon Raindrop Kite Pentagon UpsideDownHouse")
 
 type linter struct {
 	data        *gamedata.Data
@@ -224,7 +226,7 @@ func validAction(kind gamedata.ValueType, values []string) bool {
 		return (count == 1 || count == 2) && between(values[1:], 0, 300)
 	case gamedata.Icon:
 		return count == 1 && values[0] == "-1" || count == 3 && between(values[:1], 0, 2) &&
-			slices.Contains(colours, values[1]) && slices.Contains(shapes, values[2])
+			slices.Contains(colours, values[1]) && slices.Contains(Shapes, values[2])
 	case gamedata.Beam:
 		return disabled || count > 0 && count < 3 && slices.Contains(colours, values[0]) &&
 			(count == 1 || values[1] == "Temp")

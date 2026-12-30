@@ -1,15 +1,41 @@
 // Keeps the settings, and connects the controls to the engine and the drawing.
+import { buildEditor, readControl, showLook } from "./editor.js";
 import { loadEngine } from "./engine.js";
+import { element } from "./dom.js";
 import { drawDrops } from "./ground.js";
-import { buildPanel, showPreview, showSettings } from "./panel.js";
+import { buildItems, showFound, showItem } from "./items.js";
+import { buildPanel, showSettings, showWarnings } from "./panel.js";
+import * as store from "./store.js";
 
-const ground = document.querySelector("#ground");
-const drops = document.querySelector("#drops");
-const panel = document.querySelector("#panel");
-const result = document.querySelector("#result");
+const find = (selector) => document.querySelector(selector);
+const ground = find("#ground");
+const drops = find("#drops");
+const panel = find("#panel");
+const editor = find("#editor");
+const items = find("#items");
+const finish = find("#finish");
+const result = find("#result");
+const notice = find("#kept");
+
+// What the side shows: the build, one look, or the single items.
+const BUILD = { view: "build" };
+const onLook = (look) => ({ view: "look", look });
+const onItem = (item) => ({ view: "items", item });
+// The engine names the look of a single item like this.
+const itemLook = (name) => `item:${name}`;
+
+const KEPT_MESSAGES = {
+  link: "This filter came from a link. Your own is safe.",
+  reset: "You started over. Your last filter is safe.",
+};
 
 function toggle(list, value) {
   return list.includes(value) ? list.filter((other) => other !== value) : [...list, value];
+}
+
+function without(object, key) {
+  const { [key]: _, ...rest } = object;
+  return rest;
 }
 
 function save({ name, text }) {
@@ -18,33 +44,117 @@ function save({ name, text }) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function start(ask) {
+/** Settings to begin with: from a link, from the last visit, or the defaults. */
+async function firstSettings(ask, defaults) {
+  let mine = null;
+  let problem = "";
+  try {
+    const saved = store.loadSettings();
+    if (saved) mine = ask("restore", saved);
+  } catch (error) {
+    problem = `Your saved filter could not be opened: ${error.message}.`;
+  }
+  try {
+    const linked = await store.takeLink();
+    if (linked) {
+      const shared = ask("restore", linked);
+      // Put the player's own filter aside, unless there is nothing to lose or an earlier link did it already.
+      const worthKeeping = mine && ![shared, defaults].some((other) => JSON.stringify(other) === JSON.stringify(mine));
+      if (worthKeeping && store.loadKept()?.reason !== "link") store.keep("link", mine);
+      store.saveSettings(shared);
+      return { settings: shared, problem };
+    }
+  } catch (error) {
+    problem = `The link could not be opened: ${error.message}.`;
+  }
+  return { settings: mine ?? defaults, problem };
+}
+
+async function start(ask) {
   const options = ask("options");
-  let settings = { ...options.start, theme: { ...options.start.theme, text: {} } };
+  let { settings, problem } = await firstSettings(ask, options.start);
   let preview;
+  let side = BUILD;
+
+  // The item whose own look is being edited, if any.
+  const ownItem = () => preview.changed.find((name) => itemLook(name) === side.look);
 
   function draw() {
-    const view = document.querySelector("[name=view]:checked").value;
     drawDrops(drops, preview.drops, {
-      loose: view === "loose", showHidden: document.querySelector("#hidden").checked, hint: preview.missing,
+      loose: find("[name=view]:checked").value === "loose", showHidden: find("#hidden").checked,
+      selected: side.look, hint: preview.missing,
     });
+    panel.hidden = side.view !== "build";
+    editor.hidden = side.view !== "look";
+    items.hidden = side.view !== "items";
+    if (side.view === "look") showLook(editor, preview.looks[side.look], ownItem());
+    if (side.view === "items") showItem(items, side.item, preview);
+  }
+
+  function showNotice() {
+    const message = KEPT_MESSAGES[store.loadKept()?.reason];
+    notice.hidden = !message;
+    notice.querySelector("span").textContent = message ?? "";
   }
 
   function change(changes) {
     settings = { ...settings, ...changes };
+    store.saveSettings(settings);
+    update();
+  }
+
+  /** Shows other settings in place of the current ones. */
+  function replace(others) {
+    settings = others;
+    store.saveSettings(settings);
+    finish.elements.name.value = settings.name;
+    side = BUILD;
+    update();
+    showNotice();
+  }
+
+  function update() {
     preview = ask("preview", settings);
     // The page wears the player's accent too.
     document.documentElement.style.setProperty("--accent", settings.theme.accent);
     showSettings(panel, options, settings);
-    showPreview(panel, preview);
+    showWarnings(panel, preview.warnings);
+    find("#summary").textContent = preview.missing || preview.summary;
     result.textContent = "";
     draw();
   }
   const changeTheme = (changes) => change({ theme: { ...settings.theme, ...changes } });
 
+  function changeLook(changes) {
+    const { changes: all } = settings;
+    change({ changes: { ...all, [side.look]: { ...all[side.look], ...changes } } });
+  }
+
+  function open(next) {
+    const previous = side;
+    side = next;
+    draw();
+    const shown = { build: panel, look: editor, items }[side.view];
+    shown.scrollTop = 0;
+    if (side.view !== "build") shown.querySelector("h2").focus();
+    else if (previous.look) drops.querySelector(`[data-look="${CSS.escape(previous.look)}"]`)?.focus();
+  }
+
+  function treat(name, treatment) {
+    const look = itemLook(name);
+    // A new treatment starts fresh, without changes made to the item's earlier look.
+    change({ items: { ...settings.items, [name]: treatment }, changes: without(settings.changes, look) });
+    if (treatment === "own") open(onLook(look));
+  }
+
   buildPanel(panel, options);
-  panel.querySelector("#name").value = settings.name;
-  change({});
+  buildEditor(editor, options.editor);
+  buildItems(items, options.treatments);
+  finish.elements.name.value = settings.name;
+  find("#side").hidden = false;
+  update();
+  showNotice();
+  result.textContent = problem;
 
   panel.addEventListener("input", ({ target }) => {
     if (target.name === "gear") change({ gear: toggle(settings.gear, target.value) });
@@ -52,13 +162,37 @@ function start(ask) {
     else if (target.name === "hide") change({ hide: target.value });
     else if (target.name === "text") changeTheme({ text: { ...settings.theme.text, [target.id.replace("text-", "")]: target.value } });
     else if (target.id === "accent") changeTheme({ accent: target.value });
-    else if (target.id === "name") change({ name: target.value.trim() });
   });
   panel.addEventListener("click", ({ target }) => {
     if (target.matches(".swatch")) changeTheme({ accent: target.value });
     else if (target.id === "resetText") changeTheme({ text: {} });
   });
-  panel.addEventListener("submit", (event) => {
+
+  editor.addEventListener("input", ({ target }) => changeLook({ [target.name]: readControl(target) }));
+  editor.addEventListener("click", ({ target }) => {
+    if (target.matches(".item-chip")) open(onItem(target.value));
+    else if (target.id === "treat") open(onItem(ownItem()));
+    else if (target.name === "reset") change({ changes: without(settings.changes, side.look) });
+  });
+
+  items.addEventListener("input", ({ target }) => {
+    if (target.name === "search") showFound(items, ask("search", target.value));
+    else if (target.name === "treatment") treat(side.item, target.value);
+  });
+  items.addEventListener("click", ({ target }) => {
+    const chosen = target.closest(".found button, .item-chip");
+    if (chosen) open(onItem(chosen.value));
+    else if (target.id === "ownLook") open(onLook(itemLook(side.item)));
+  });
+  find("#openItems").addEventListener("click", () => {
+    open(onItem());
+    items.elements.search.focus();
+  });
+  for (const back of document.querySelectorAll(".back")) back.addEventListener("click", () => open(BUILD));
+  for (const form of [panel, editor, items]) form.addEventListener("submit", (event) => event.preventDefault());
+
+  finish.addEventListener("input", ({ target }) => change({ name: target.value.trim() }));
+  finish.addEventListener("submit", (event) => {
     event.preventDefault();
     try {
       const file = ask("download", settings);
@@ -68,6 +202,38 @@ function start(ask) {
       result.textContent = `Nothing downloaded: ${error.message}.`;
     }
   });
+
+  find("#copyLink").addEventListener("click", async () => {
+    const link = await store.makeLink(settings);
+    try {
+      await navigator.clipboard.writeText(link);
+      result.textContent = "Link copied. It contains all your settings.";
+    } catch {
+      const field = element("input", { className: "shared-link", value: link, readOnly: true, ariaLabel: "Link to this filter" });
+      result.replaceChildren("Copy this link. It contains all your settings.", field);
+      field.select();
+    }
+  });
+  find("#startOver").addEventListener("click", () => {
+    if (store.loadKept()?.reason !== "link") store.keep("reset", settings);
+    replace(options.start);
+  });
+  find("#restoreKept").addEventListener("click", () => {
+    replace(ask("restore", store.loadKept().settings));
+    store.forgetKept();
+    showNotice();
+  });
+  find("#forgetKept").addEventListener("click", () => {
+    store.forgetKept();
+    showNotice();
+  });
+  // A link pasted into this tab changes only the part after the #, which does not load the page again.
+  addEventListener("hashchange", () => location.reload());
+
+  ground.addEventListener("click", ({ target }) => {
+    const drop = target.closest(".drop");
+    if (drop) open(onLook(drop.dataset.look));
+  });
   ground.addEventListener("change", ({ target }) => {
     if (target.name === "ground") ground.classList.toggle("sand", target.value === "sand");
     else draw();
@@ -75,7 +241,7 @@ function start(ask) {
 }
 
 try {
-  start(await loadEngine());
+  await start(await loadEngine());
 } catch (error) {
   drops.replaceChildren(`The filter maker could not start: ${error.message}. Reload the page, or try a newer browser.`);
 }

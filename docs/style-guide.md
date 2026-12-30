@@ -28,6 +28,10 @@ For uniques, rares and magic items alike, gear carries the accent exactly when t
 | Navy fill on all magic items | Blue boxes outweighed the build's gear | Colour the text only |
 | Magic text turned grey-blue | "Killed the blue" | Soften a colour, but keep its hue obvious |
 
+## Single items
+
+In the web page, a player can move any item to another currency group, give it its own look, or hide it. Such rules are written first, so nothing else can decide. An own look starts from what the item had before. For gear, a rule for one base type counts for every rarity.
+
 ## Accents
 
 `-accent` takes red, orange, gold, green, teal, blue, purple, pink, or a code like `#7b2cbf`. The whole colour of a code counts: a darker or greyer accent gives darker or greyer borders. Backgrounds have a brightness limit, so text stays readable. `-text rare=#ff9ad5` changes a text colour, and quieter labels of that kind follow.

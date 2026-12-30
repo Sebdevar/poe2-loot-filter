@@ -14,7 +14,7 @@ func TestBuildAndServe(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, kind := range map[string]string{
-		"/": "text/html", "/app.js": "text/javascript", "/style.css": "text/css", "/grain.svg": "image/svg",
+		"/": "text/html", "/app.js": "text/javascript", "/editor.js": "text/javascript", "/style.css": "text/css", "/grain.svg": "image/svg",
 		"/wasm_exec.js": "text/javascript", "/lootfilter.wasm": "application/wasm", "/LICENSE-repoe.txt": "text/plain",
 	} {
 		answer := httptest.NewRecorder()

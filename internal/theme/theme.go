@@ -163,9 +163,12 @@ func (t Theme) Shade(red palette.Color) palette.Color {
 		min(1, saturation*accentSaturation/tunedSaturation), luminance)
 }
 
-// GameColor is the closest colour that the game offers for beams and minimap icons.
-func (t Theme) GameColor() string {
-	hue, saturation, _ := t.Accent.HSL()
+// GameColor is what the accent becomes on beams and minimap icons.
+func (t Theme) GameColor() string { return NearestGameColor(t.Accent) }
+
+// NearestGameColor is the closest colour that the game offers for beams and minimap icons.
+func NearestGameColor(color palette.Color) string {
+	hue, saturation, _ := color.HSL()
 	if saturation < greyBelow {
 		return "White"
 	}

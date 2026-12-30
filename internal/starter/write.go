@@ -2,6 +2,7 @@ package starter
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Sebdevar/poe2-loot-filter/internal/palette"
@@ -26,7 +27,11 @@ func (b block) text() string {
 	}
 	var out strings.Builder
 	fmt.Fprintf(&out, "%s # %s\n", kind, b.comment)
-	for _, line := range append(b.when, b.style.actions()...) {
+	lines := b.when
+	if !b.hide { // a hidden drop has no look
+		lines = slices.Concat(b.when, b.style.actions())
+	}
+	for _, line := range lines {
 		out.WriteString("    " + line + "\n")
 	}
 	return out.String()

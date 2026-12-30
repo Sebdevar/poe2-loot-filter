@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"strings"
 )
 
 // Item is what a filter can know about a base type.
@@ -143,4 +144,17 @@ func readJSON(files fs.FS, name string, target any) error {
 		return fmt.Errorf("%s: %w", name, err)
 	}
 	return nil
+}
+
+// Find lists the base types whose name or class contains the text, in any case.
+func (d *Data) Find(text string) []string {
+	text = strings.ToLower(text)
+	var found []string
+	for _, name := range d.ItemNames {
+		if strings.Contains(strings.ToLower(name), text) ||
+			strings.Contains(strings.ToLower(strings.Join(d.Items[name].Classes, ", ")), text) {
+			found = append(found, name)
+		}
+	}
+	return found
 }

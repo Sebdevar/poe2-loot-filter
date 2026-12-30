@@ -1,0 +1,69 @@
+// The controls for a single look. They know nothing about filters.
+import { element, itemChip } from "./dom.js";
+
+function row(label, control, output = "") {
+  return element("label", { className: "row" }, element("span", {}, label), control, output);
+}
+
+function color(name) {
+  return element("input", { type: "color", name });
+}
+
+function slider(name, { min, max }) {
+  return element("input", { type: "range", name, min, max });
+}
+
+function select(name, choices) {
+  return element("select", { name }, ...choices.map(({ id, label }) => element("option", { value: id }, label)));
+}
+
+/** Fills the editor with its controls. */
+export function buildEditor(editor, { size, solid, sound, volume, beams, icons }) {
+  const sounds = [];
+  for (let id = sound.min; id <= sound.max; id++) sounds.push({ id, label: id === 0 ? "Silent" : `Sound ${id}` });
+  editor.querySelector(".controls").append(
+    element("label", { className: "check" }, element("input", { type: "checkbox", name: "show" }), "Show these drops"),
+    element("div", { className: "warnings", role: "status" }),
+    element("fieldset", { name: "looks" }, element("legend", {}, "Label"),
+      row("Text", color("text")),
+      row("Border", color("border")),
+      row("Background", color("background")),
+      row("Solid", slider("solid", solid), element("output", { name: "solidValue" })),
+      row("Size", slider("size", size), element("output", { name: "sizeValue" }))),
+    element("fieldset", { name: "arrival" }, element("legend", {}, "When it drops"),
+      row("Sound", select("sound", sounds)),
+      row("Volume", slider("volume", volume), element("output", { name: "volumeValue" })),
+      row("Beam of light", select("beam", beams)),
+      row("Minimap icon", select("icon", icons)),
+      element("p", { className: "note" }, "Sounds only play in the game.")),
+  );
+}
+
+/** Makes the editor show one look. Item is its item, if it belongs to a single one. */
+export function showLook(editor, { title, values, changed, warnings, items }, item) {
+  const controls = editor.elements;
+  editor.querySelector("h2").textContent = title;
+  for (const [name, value] of Object.entries(values)) {
+    if (name === "show") controls.show.checked = value;
+    else controls[name].value = value;
+  }
+  controls.solidValue.value = `${values.solid}%`;
+  controls.sizeValue.value = values.size;
+  controls.volumeValue.value = values.volume;
+  controls.looks.disabled = controls.arrival.disabled = !values.show;
+  controls.volume.disabled = values.sound === 0;
+  controls.reset.disabled = !changed;
+  const group = editor.querySelector("#groupItems");
+  group.hidden = !items;
+  for (const chip of group.querySelectorAll(".chip")) chip.remove();
+  group.append(...(items ?? []).map(itemChip));
+  editor.querySelector("#treat").hidden = !item;
+  editor.querySelector(".warnings").replaceChildren(...(warnings ?? []).map((text) => element("p", {}, text)));
+}
+
+/** Reads a changed control as the value the engine expects. */
+export function readControl(control) {
+  if (control.type === "checkbox") return control.checked;
+  if (control.type === "range" || control.name === "sound") return Number(control.value);
+  return control.value;
+}

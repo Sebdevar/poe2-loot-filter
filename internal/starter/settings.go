@@ -9,17 +9,20 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
 	"github.com/Sebdevar/poe2-loot-filter/internal/theme"
 )
 
 // Settings are the answers a starter filter is made from.
 type Settings struct {
-	Name     string      `json:"name"`
-	Gear     []string    `json:"gear"`     // weapon and off-hand classes for the build
-	Defences []string    `json:"defences"` // the goal first, then the ones that are also fine
-	Hide     string      `json:"hide"`     // one of HideLevels
-	Icon     string      `json:"icon"`     // minimap shape for the build's gear
-	Theme    theme.Theme `json:"theme"`
+	Name     string            `json:"name"`
+	Gear     []string          `json:"gear"`     // weapon and off-hand classes for the build
+	Defences []string          `json:"defences"` // the goal first, then the ones that are also fine
+	Hide     string            `json:"hide"`     // one of HideLevels
+	Icon     string            `json:"icon"`     // minimap shape for the build's gear
+	Theme    theme.Theme       `json:"theme"`
+	Changes  map[string]Change `json:"changes"` // to single looks, by look ID
+	Items    map[string]string `json:"items"`   // how to treat single items, by base type: one of Treatments
 }
 
 // The hide levels only concern gear without sockets or quality.
@@ -31,6 +34,21 @@ const (
 
 // HideLevels are the choices for Settings.Hide, from most to least hidden.
 var HideLevels = []string{HideWhiteAndOffBuild, HideWhite, HideNothing}
+
+// hiddenBy lists the looks that each level hides.
+var hiddenBy = map[string][]string{
+	HideWhiteAndOffBuild: {LookPlainWhite, LookPlainMagic},
+	HideWhite:            {LookPlainWhite},
+}
+
+// hides reports whether drops with this look are hidden, by the level or by the player's own change.
+func (s Settings) hides(look string) bool {
+	if show := s.Changes[look].Show; show != nil {
+		return !*show
+	}
+	item, _ := strings.CutPrefix(look, "item:")
+	return s.Items[item] == TreatHide || slices.Contains(hiddenBy[s.Hide], look)
+}
 
 // Defences are the choices for Settings.Defences.
 var Defences = []string{
@@ -75,6 +93,7 @@ func (s Settings) check() error {
 		{"gear class", s.Gear, GearClasses},
 		{"defence", s.Defences, Defences},
 		{"hide level", []string{s.Hide}, HideLevels},
+		{"icon", []string{s.Icon}, filter.Shapes},
 	} {
 		for i, value := range c.given {
 			if !slices.Contains(c.choice, value) {
@@ -83,6 +102,18 @@ func (s Settings) check() error {
 			if slices.Contains(c.given[:i], value) {
 				return fmt.Errorf("%s %q is listed twice", c.label, value)
 			}
+		}
+	}
+	if err := s.checkItems(); err != nil {
+		return err
+	}
+	for look, change := range s.Changes {
+		item, single := strings.CutPrefix(look, "item:")
+		if _, known := LookNames[look]; !known && !(single && s.hasRule(item)) {
+			return fmt.Errorf("unknown look %q", look)
+		}
+		if err := change.check(); err != nil {
+			return fmt.Errorf("%s: %w", LookName(look), err)
 		}
 	}
 	return s.Theme.Check()
