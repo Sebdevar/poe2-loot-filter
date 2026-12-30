@@ -23,7 +23,9 @@ go test ./...                                       # test the tooling
 
 ## The web page
 
-The filter maker lets anyone pick a build and colours, see typical drops, click one to change how it looks and sounds, treat single items differently, paste an item copied in the game to see which rule decides about it, and download the filter. `site` builds it in `dist/site/`, ready for any static web host. It runs the same Go code as the command line, compiled to WebAssembly, so both give the same filter. Nothing a player chooses leaves their browser: the page may not contact any other site. The page remembers your settings in your browser. A downloaded filter also carries them in its last line, so the page can open it again to change it. **Copy link** gives a link that contains them; opening one never overwrites your own filter without a way back.
+**https://sebdevar.github.io/poe2-loot-filter/** (for computers, not phones)
+
+The filter maker lets anyone pick a build and colours, see typical drops, click one to change how it looks and sounds, treat single items differently, paste an item copied in the game to see which rule decides about it, and download the filter. `site` builds it in `dist/site/`. Every push to `main` runs the checks and, if they pass, publishes it to GitHub Pages. It runs the same Go code as the command line, compiled to WebAssembly, so both give the same filter. Nothing a player chooses leaves their browser: the page may not contact any other site. The page remembers your settings in your browser. A downloaded filter also carries them in its last line, so the page can open it again to change it. **Copy link** gives a link that contains them; opening one never overwrites your own filter without a way back.
 
 ## Skills
 
