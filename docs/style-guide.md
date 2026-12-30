@@ -1,0 +1,54 @@
+# How a filter should look and sound
+
+Learned by testing the duelist filter in game, one screenshot at a time. The starter filter (`internal/starter/template/`) already follows this. Read it before changing a look.
+
+## Each part of a label has one job
+
+| Part | Says |
+|---|---|
+| Text colour | Rarity or kind. Gold: rare. Blue: magic. Copper: unique. Bone: currency. Teal: gems. Green: quest |
+| Background | "For your build", in a dark tint of the accent. Everything else stays near black |
+| Border | How good the match is: the brighter the accent, the better |
+| Size | Importance, in small steps: 26 for other rares, 33 for build weapons, 40 for jackpots |
+| Bone background, accent text | Jackpot currency only. The one light label, so it cannot be missed |
+
+The accent never replaces a text colour, or the player can no longer see the rarity.
+
+## What went wrong before
+
+| Tried | Reaction | Lesson |
+|---|---|---|
+| Bright fills, size 45, beams on rares | "Too loud and invasive" | Start small and dark. Beams only for uniques, valuable currency and, briefly, build weapons |
+| Bone text on build rares | "Losing the info on the rarity" | Text colour belongs to rarity |
+| Several labels told apart only by shades of red | Unique and sword looked the same | Tell labels apart by role, not by brightness |
+| Strong solid fill (alpha 250) | "Way too opaque" | Dark tint, alpha around 200 |
+| Strong fill made see-through (alpha 180) | Muddy over sand | Darken the colour before lowering the alpha |
+| Navy fill on all magic items | Blue boxes outweighed the build's gear | Colour the text only |
+| Magic text turned grey-blue | "Killed the blue" | Soften a colour, but keep its hue obvious |
+
+## Accents
+
+`-accent` takes red, orange, gold, green, teal, blue, purple, pink, or a code like `#7b2cbf`. Only the hue of a code is used, because the brightness was tuned in game.
+
+Red, purple and pink are the clearest. The others are close to a colour that already has a meaning, and `new` says which. They work, but show the player a preview first.
+
+Only red has been seen in game. The others are calculated to have the same brightness.
+
+## Sounds
+
+Claude cannot hear them, so never describe one. What the duelist player chose is the default:
+
+| Drop | Sound and volume |
+|---|---|
+| Build weapons and off-hands | 16 at 75 |
+| Goal armour | 11 at 55 |
+| Rare jewellery and jewels | 12 at 40 |
+| Uniques | 5 at 110 |
+| Jackpot, valuable, crafting currency | 6 at 160, 1 at 100, 2 at 40 |
+| Uncut gems | 2 at 40 |
+
+To let someone compare sounds, use `filters/sound-test/`. Change its item names to things they carry, so they can drop them one by one.
+
+## Trying a look
+
+Compare options with `preview` before installing. If the player sent a screenshot, pass a clean piece of its ground with `-ground`. Look at the picture yourself, recommend one, and let the player choose. The game has the last word.

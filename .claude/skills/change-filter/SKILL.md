@@ -9,13 +9,14 @@ Load the `filter-syntax` skill before writing blocks.
 
 ## Change
 
-1. Read `docs/preferences.md` and the files in `filters/<name>/`.
+1. Make sure which filter it is about, since there can be several. Read `preferences.md` and the other files in `filters/<name>/`. For a change in look or sound, also read `docs/style-guide.md`.
 2. See what happens today: `go run ./cmd/lootfilter explain dist/<name>.filter BaseType="..." Rarity=Rare AreaLevel=70`. If `dist/` is empty, build first.
 3. Add the wanted outcome to `filters/<name>/expect.json`, for the item itself and for one similar item that must not change.
-4. Build. It should fail on the new expectation. If it passes, the filter already does this: tell the user. Changes in look only cannot be expected this way, so compare the `explain` output instead.
+4. Build. It should fail on the new expectation. If it passes, the filter already does this: tell the user. Changes in look only cannot be expected this way, so compare the `explain` output and use `go run ./cmd/lootfilter preview <name>`.
 5. Edit the source, then `go run ./cmd/lootfilter build <name>`. Fix errors, and explain any warning you leave.
-6. Ask before installing, then `go run ./cmd/lootfilter build <name> --install`.
-7. Ask the user to press reload in the game options and say what they see. Only then is it done.
+6. For the user's own filter, ask before installing, then `go run ./cmd/lootfilter build <name> --install`. For a friend's, send them the new `dist/<name>.filter`.
+7. Ask the player to press reload in the game options and say what they see. Only then is it done.
+8. Record what they liked or disliked in that filter's `preferences.md`. If it would help every player, add it to `docs/style-guide.md` too.
 
 ## "Why can't I see X?" or "why is X shown?"
 

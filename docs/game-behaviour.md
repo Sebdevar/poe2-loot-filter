@@ -15,6 +15,7 @@
 - **Shields.** Since 1.0.0 there is no Shields class. The classes are `Tower Shields`, `Crest Shields`, `Targes` and `Bucklers`. A partial `Class "Shields"` silently misses the last two.
 - **Renamed items.** Old names can stop a filter from loading. `data/patches/` lists the official renames and the linter knows them.
 - **Removed items.** They no longer drop but still exist in the game data, so their names look valid. The linter warns.
+- **Unreleased gear.** The game data has flails, claws and axes, but a current published filter never mentions them, so they probably do not drop yet. Starter filters show them.
 - **New items.** A final `Hide` with no conditions also hides whatever the next patch adds. Safer: hide known things, and give unknown things a loud look.
 
 ## Files

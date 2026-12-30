@@ -1,0 +1,54 @@
+{{if ne .Hide "nothing"}}# Only the last block of this file hides anything. Everything it does not match is shown.
+{{end}}# Magic items are blue. The ones for the build come first, so quality or sockets never cost them the accent border.
+
+Show # magic weapons and off-hands for the build
+    Class == {{quote .Gear}}
+    Rarity Magic
+    SetBorderColor {{accent 150 44 50}}
+    SetFontSize 28
+    SetTextColor 150 176 240
+    SetBackgroundColor 0 0 0 185
+{{range $d := .Defences}}
+Show # magic armour: {{$d}}
+    Class == {{quote $.Armour}}
+    Rarity Magic
+{{needs $d}}
+    SetBorderColor {{accent 150 44 50}}
+    SetFontSize 28
+    SetTextColor 150 176 240
+    SetBackgroundColor 0 0 0 185
+{{end}}
+Show # magic with sockets: scrap or improve
+    Class == {{quote .AllGear}}
+    Rarity Magic
+    Sockets > 0
+    SetBorderColor 110 98 88
+    SetFontSize 27
+    SetTextColor 118 140 196
+    SetBackgroundColor 0 0 0 185
+
+Show # magic with quality: scrap or improve
+    Class == {{quote .AllGear}}
+    Rarity Magic
+    Quality > 0
+    SetBorderColor 110 98 88
+    SetFontSize 27
+    SetTextColor 118 140 196
+    SetBackgroundColor 0 0 0 185
+
+Show # sockets: scrap or improve
+    Class == {{quote .AllGear}}
+    Sockets > 0
+    SetBorderColor 110 98 88
+    SetFontSize 27
+
+Show # quality: scrap or improve
+    Class == {{quote .AllGear}}
+    Quality > 0
+    SetBorderColor 110 98 88
+    SetFontSize 27
+{{if ne .Hide "nothing"}}
+Hide # plain white gear{{if eq .Hide "white-and-offbuild"}}, and plain magic gear for other builds{{end}}
+    Class == {{quote .AllGear}}
+    Rarity Normal{{if eq .Hide "white-and-offbuild"}} Magic{{end}}
+{{end}}

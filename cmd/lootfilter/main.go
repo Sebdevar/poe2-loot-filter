@@ -13,6 +13,8 @@ import (
 
 	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
 	"github.com/Sebdevar/poe2-loot-filter/internal/gamedata"
+	"github.com/Sebdevar/poe2-loot-filter/internal/preview"
+	"github.com/Sebdevar/poe2-loot-filter/internal/starter"
 	"github.com/Sebdevar/poe2-loot-filter/internal/workspace"
 )
 
@@ -21,7 +23,11 @@ const usage = `Usage: lootfilter <command>
   find <word> [-limit n]              search base types by name or class
   lint <file> [-errors]               check a filter; -errors hides warnings
   explain <file> <property=value>...  show which blocks an item hits
+  new <name> -gear <classes> -defences <types> [-accent red] [-hide level] [-icon shape]
+                                      write a starter filter to filters/<name>/
   build <name> [-install]             join, check and test filters/<name>/ into dist/
+  preview <name>... [-ground image]   draw built filters side by side in dist/preview.html
+  preview -accents [-ground image]    draw a starter filter in every accent colour
   refresh                             update game data and check the syntax page
 `
 
@@ -74,8 +80,12 @@ func run(args []string, out io.Writer) error {
 		return a.lint(args)
 	case "explain":
 		return a.explain(args)
+	case "new":
+		return a.create(args)
 	case "build":
 		return a.build(args)
+	case "preview":
+		return a.preview(args)
 	}
 	return fmt.Errorf("unknown command %q\n\n%s", command, usage)
 }
@@ -241,4 +251,87 @@ func (a app) build(args []string) error {
 		fmt.Fprintln(a.out, "installed", target)
 	}
 	return err
+}
+
+func (a app) create(args []string) error {
+	flags := flag.NewFlagSet("new", flag.ContinueOnError)
+	gear := flags.String("gear", "", "")
+	defences := flags.String("defences", "", "")
+	accent := flags.String("accent", "red", "")
+	hide := flags.String("hide", starter.HideLevels[0], "")
+	icon := flags.String("icon", "Diamond", "")
+	args, err := parse(flags, args, 1)
+	if err != nil {
+		return err
+	}
+	settings := starter.Settings{Name: args[0], Gear: list(*gear), Defences: list(*defences), Hide: *hide, Icon: *icon}
+	if settings.Accent, err = starter.ParseAccent(*accent); err != nil {
+		return err
+	}
+	dir, err := starter.Create(filepath.Join(a.root, "filters"), settings, a.data)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(a.out, "created", dir)
+	if settings.Accent.Clash != "" {
+		fmt.Fprintf(a.out, "note: this accent is close to %s\n", settings.Accent.Clash)
+	}
+	return nil
+}
+
+// list splits a comma separated flag.
+func list(text string) []string {
+	var values []string
+	for _, value := range strings.Split(text, ",") {
+		if value = strings.TrimSpace(value); value != "" {
+			values = append(values, value)
+		}
+	}
+	return values
+}
+
+func (a app) preview(args []string) error {
+	flags := flag.NewFlagSet("preview", flag.ContinueOnError)
+	accents := flags.Bool("accents", false, "")
+	ground := flags.String("ground", "", "")
+	args, err := parse(flags, args, 0)
+	if err != nil {
+		return err
+	}
+	var looks []preview.Look
+	if *accents {
+		for _, accent := range starter.Accents {
+			text, err := starter.Text(starter.Settings{
+				Name: accent.Name, Gear: []string{"Two Hand Swords"}, Defences: []string{"evasion", "armour+evasion"},
+				Hide: starter.HideLevels[0], Accent: accent, Icon: "Diamond",
+			}, a.data)
+			if err != nil {
+				return err
+			}
+			looks = append(looks, preview.Look{Name: accent.Name, Text: text})
+		}
+	}
+	for _, name := range args {
+		text, err := workspace.ReadFilter(filepath.Join(a.root, "dist", name+".filter"))
+		if err != nil {
+			return fmt.Errorf("build %s first: %w", name, err)
+		}
+		looks = append(looks, preview.Look{Name: name, Text: text})
+	}
+	if len(looks) == 0 {
+		return errors.New("preview needs a filter name or -accents")
+	}
+	page, err := preview.Render(looks, *ground, a.data)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(a.root, "dist", "preview.html")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, page, 0o644); err != nil {
+		return err
+	}
+	fmt.Fprintln(a.out, "drew", path)
+	return nil
 }

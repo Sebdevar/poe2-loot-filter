@@ -1,28 +1,67 @@
 ---
 name: design-filter
-description: Interviews the user about how they play and turns the answers into a plan for a new Path of Exile 2 loot filter. Use when the user wants to start, design or rethink a filter, or asks what their filter should show or hide.
+description: Interviews a player about how they play and creates their Path of Exile 2 loot filter, including the accent colour. Use when the user wants to start, design or rethink a filter, make one for a friend or another character, choose an accent colour, or asks what a filter should show or hide.
 ---
 
 # Design a filter
 
-The user wants their own filter, not a generic one. The result is a filled in `docs/preferences.md` and an agreed block order. No filter code until the order is agreed.
+Every filter belongs to one character and has its own folder. Never change someone's filter while making another one.
 
-1. Read `docs/preferences.md`. Only ask about what is empty or what the user wants to change.
-2. Ask one question at a time, most decisive first: stage of the game, then trade or self-found, then what they are tired of seeing, then what they are afraid of missing. Leave colours and sounds for last.
-3. Write each answer in `docs/preferences.md` in the user's own words.
-4. Propose the block order as a short table: file, what it catches, show or hide, how loud. A usual shape:
+First find out who it is for. For a friend, the user may be passing answers along, so offer the questions as one short message they can forward. Otherwise ask one at a time.
 
-   | File | Catches |
+## 1. Ask
+
+Skip what is already answered.
+
+1. Class, level or stage, and how they play. Which weapons and off-hands?
+2. Which defences: the goal, and what else is fine?
+3. Trade or self-found?
+4. What are they tired of seeing? This sets how much to hide:
+
+   | `-hide` | Hides, unless it has sockets or quality |
    |---|---|
-   | `10-always.filter` | Things that must never be hidden |
-   | `20-currency.filter` | Currency by importance |
-   | `30-uniques.filter` | Uniques |
-   | `40-gear.filter` | Gear for this character |
-   | `80-hide.filter` | Known junk, listed explicitly |
-   | `90-unknown.filter` | Everything else, shown loudly |
+   | `white-and-offbuild` (default) | White gear, and magic gear for other builds |
+   | `white` | White gear |
+   | `nothing` | Nothing |
 
-5. Point out choices that can cost them loot, such as hiding by default.
-6. Once agreed, list the drops they would hate to lose. These become `expect.json`.
-7. Continue with the `change-filter` skill, one file at a time, so the user can try each step in game.
+5. What would hurt to miss? Everything else is shown anyway, so this is about what should be loud.
+6. Which accent colour? Run `go run ./cmd/lootfilter preview -accents`, look at the result, and share it as a picture. Mention clashes from `docs/style-guide.md`.
+7. Can they test in game and send screenshots?
 
-If they want tiers by price, see "Price-based tiers" in `docs/feasibility.md`. It is not built yet.
+Do not ask about sizes, sounds or beams up front. The defaults were tuned in game, and reacting to a real drop is easier.
+
+## 2. Create
+
+Name the folder after the character or build, such as `frost-witch`. The repository is public: never write a person's name, account or other personal details.
+
+```
+go run ./cmd/lootfilter new frost-witch -gear "Wands,Foci" -defences "energy-shield" -accent purple -hide white
+go run ./cmd/lootfilter build frost-witch
+go run ./cmd/lootfilter preview frost-witch
+```
+
+- `-gear`: exact class names, comma separated. A wrong one lists the choices.
+- `-defences`: `armour`, `evasion`, `energy-shield`, or two joined with `+`. The goal comes first and is the loudest.
+- `-icon`: minimap shape for the build's rares, `Diamond` by default.
+
+Then:
+
+1. Fill in the rest of `filters/<name>/preferences.md` in the player's own words.
+2. Add the drops they would hate to lose to `expect.json`.
+3. For wishes the options do not cover, edit the files in `filters/<name>/` with the `change-filter` skill. Change the template only when every future filter should get it.
+4. Currency tiers follow prices from the date in `10-currency.filter`. If that is weeks old or another league, look up current prices and tell the user what moved.
+5. Say plainly what is hidden, and point out choices that can cost loot.
+
+## 3. Hand over
+
+For the user: ask, then `build <name> -install`.
+
+For a friend: do not install it in the user's game folder unless the user wants to test it. Send `dist/<name>.filter` and these steps:
+
+1. Put the file in `Documents\My Games\Path of Exile 2`. If Documents is synced with OneDrive, that is the Documents folder inside OneDrive.
+2. In the game: Options, Game, Item Filter. Press reload, then pick it.
+3. If there is an error, send back the exact text. Otherwise send a screenshot of a pile of drops.
+
+This is for PC. Consoles can only use filters followed on the website.
+
+The filter passes the checks, but only their game can prove it works. Handle feedback with `change-filter` and send a new file.

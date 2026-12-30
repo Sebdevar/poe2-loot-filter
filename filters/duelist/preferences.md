@@ -1,4 +1,4 @@
-# What I want from a filter
+# What this filter is for
 
 Filled in by the `design-filter` skill. Empty means not decided yet: ask, do not assume.
 
