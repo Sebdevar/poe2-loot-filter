@@ -1,0 +1,10 @@
+{
+ "patch": "1.0.0c",
+ "source": "https://pathofexile2.com/community/post/12865",
+ "renamed": {
+  "Crimson Copper": "Sanguar Resin",
+  "Crimson Leather": "Sanguar Thread",
+  "Crimson Silver": "Sanguar Oil"
+ },
+ "removed": []
+}

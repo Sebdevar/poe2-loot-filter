@@ -1,0 +1,14 @@
+# Sources
+
+All checked on 2026-12-30, when the game was at 1.0.1 Hotfix 8.
+
+| Source | Used for |
+|---|---|
+| https://www.pathofexile.com/item-filter/about | Official syntax |
+| https://pathofexile2.com/news/1420 | Official 1.0.0 item changes. Copies on fan sites are outdated: this page was corrected after they copied it |
+| https://pathofexile2.com/community/patch-notes | Official patch notes. 1.0.0c (post 12865) renamed three currencies, 1.0.1 (post 24252) added items |
+| https://www.pathofexile.com/developer/docs | Official interface, third-party rules |
+| https://repoe-fork.github.io/poe2/ | Item, class and modifier data exported from the game by the community (MIT licence) |
+| https://www.poewiki.net/wiki/Guide:Item_filter_guide | Matching rules. Written for the first game |
+| https://www.poe2wiki.net/wiki/Item_filter | PoE2 folder, history of filter features |
+| https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2 | Version 1.0.3b, to see which conditions work in PoE2 and to test the linter (MIT licence) |

@@ -1,0 +1,16 @@
+# Test fixture only. Not a filter to play with.
+Show # exalted
+    BaseType == "Exalted Orb"
+    SetFontSize 45
+    PlayAlertSound 1 300
+
+Show # decorate rares, then keep looking
+    Rarity Rare
+    SetBorderColor 255 255 0
+    Continue
+
+Hide # low rares
+    Rarity <= Rare
+    Class "Boots" "Gloves"
+    ItemLevel < 75
+    SetFontSize 18
