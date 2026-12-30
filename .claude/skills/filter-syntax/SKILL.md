@@ -9,7 +9,7 @@ Read `docs/syntax.md` for keywords and values, and `docs/game-behaviour.md` for 
 
 Before writing a block:
 
-1. Look up every name: `python tools/filter.py find "<word>"`. It searches item names and classes. Never write names from memory, since many changed in 1.0.
+1. Look up every name: `go run ./cmd/lootfilter find "<word>"`. It searches item names and classes. Never write names from memory, since many changed in 1.0.
 2. Use `==` and quotes for names unless a partial match is the point. If it is, run `find` to see everything it catches.
 3. Put specific blocks above general ones. The first match wins.
 4. Use `Continue` only for decoration that later blocks may build on.

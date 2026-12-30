@@ -10,11 +10,11 @@ Load the `filter-syntax` skill before writing blocks.
 ## Change
 
 1. Read `docs/preferences.md` and the files in `filters/<name>/`.
-2. See what happens today: `python tools/filter.py explain dist/<name>.filter BaseType="..." Rarity=Rare AreaLevel=70`. If `dist/` is empty, build first.
+2. See what happens today: `go run ./cmd/lootfilter explain dist/<name>.filter BaseType="..." Rarity=Rare AreaLevel=70`. If `dist/` is empty, build first.
 3. Add the wanted outcome to `filters/<name>/expect.json`, for the item itself and for one similar item that must not change.
 4. Build. It should fail on the new expectation. If it passes, the filter already does this: tell the user. Changes in look only cannot be expected this way, so compare the `explain` output instead.
-5. Edit the source, then `python tools/filter.py build <name>`. Fix errors, and explain any warning you leave.
-6. Ask before installing, then `python tools/filter.py build <name> --install`.
+5. Edit the source, then `go run ./cmd/lootfilter build <name>`. Fix errors, and explain any warning you leave.
+6. Ask before installing, then `go run ./cmd/lootfilter build <name> --install`.
 7. Ask the user to press reload in the game options and say what they see. Only then is it done.
 
 ## "Why can't I see X?" or "why is X shown?"
