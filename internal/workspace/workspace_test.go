@@ -12,7 +12,7 @@ import (
 // setup writes a small filter source and returns its folder, an output folder and the game data.
 func setup(t *testing.T, files map[string]string) (source, dist string, data *gamedata.Data) {
 	t.Helper()
-	data, err := gamedata.Load("../../data")
+	data, err := gamedata.Load(os.DirFS("../../data"))
 	if err != nil {
 		t.Fatal(err)
 	}

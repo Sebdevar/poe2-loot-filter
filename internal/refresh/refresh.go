@@ -1,4 +1,5 @@
-package gamedata
+// Package refresh updates the snapshots in data/ after a game patch.
+package refresh
 
 import (
 	"bytes"
@@ -18,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Sebdevar/poe2-loot-filter/internal/gamedata"
 )
 
 const exportURL = "https://repoe-fork.github.io/poe2/"
@@ -52,10 +55,10 @@ type rawMod struct {
 	GenerationType string `json:"generation_type"`
 }
 
-// Refresh updates the snapshots in dir and reports what changed.
+// Run updates the snapshots in dir and reports what changed.
 // Nothing is written unless every download succeeded.
-func Refresh(ctx context.Context, dir string) ([]string, error) {
-	old, err := Load(dir)
+func Run(ctx context.Context, dir string) ([]string, error) {
+	old, err := gamedata.Load(os.DirFS(dir))
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +89,7 @@ func Refresh(ctx context.Context, dir string) ([]string, error) {
 		}
 	}
 	version := strings.TrimSpace(string(pages[0]))
-	classNames, itemNames := sortedKeys(classes), sortedKeys(items)
+	classNames, itemNames := slices.Sorted(maps.Keys(classes)), slices.Sorted(maps.Keys(items))
 
 	err = errors.Join(
 		writeMap(filepath.Join(dir, "items.json"), items),
@@ -105,9 +108,9 @@ func Refresh(ctx context.Context, dir string) ([]string, error) {
 	return append(report, compareSyntax(old.Syntax, string(pages[4]))...), nil
 }
 
-func compareSyntax(syntax Syntax, page string) []string {
+func compareSyntax(syntax gamedata.Syntax, page string) []string {
 	keywords, sha := readSyntaxPage(page)
-	known := slices.Concat(syntax.Blocks, sortedKeys(syntax.Conditions), sortedKeys(syntax.Actions))
+	known := slices.Concat(syntax.Blocks, slices.Sorted(maps.Keys(syntax.Conditions)), slices.Sorted(maps.Keys(syntax.Actions)))
 	report := diff("SYNTAX keyword (update data/syntax.json by hand)", known, keywords)
 	if sha != syntax.PageSHA {
 		report = append(report, "SYNTAX page text changed: review it, then set page_sha to "+sha)
@@ -166,8 +169,8 @@ func decodeItems(raw []byte) ([]rawItem, error) {
 }
 
 // trimItems keeps only what a filter can test, keyed by the name the filter uses.
-func trimItems(raw []rawItem, classes map[string]rawClass) (map[string]Item, error) {
-	items := map[string]Item{}
+func trimItems(raw []rawItem, classes map[string]rawClass) (map[string]gamedata.Item, error) {
+	items := map[string]gamedata.Item{}
 	for _, r := range raw {
 		class := classes[r.ItemClass].Name
 		if class == "" {
@@ -176,7 +179,7 @@ func trimItems(raw []rawItem, classes map[string]rawClass) (map[string]Item, err
 		if r.Name == "" || strings.Contains(r.Name, "DNT") || strings.Contains(r.Name, "UNUSED") || skippedClasses[class] {
 			continue
 		}
-		item := Item{Classes: []string{class}, DropLevel: r.DropLevel, Width: r.Width, Height: r.Height}
+		item := gamedata.Item{Classes: []string{class}, DropLevel: r.DropLevel, Width: r.Width, Height: r.Height}
 		for key, target := range map[string]*int{
 			"armour": &item.Armour, "evasion": &item.Evasion, "energy_shield": &item.EnergyShield, "ward": &item.Ward,
 		} {
@@ -201,7 +204,7 @@ func trimItems(raw []rawItem, classes map[string]rawClass) (map[string]Item, err
 }
 
 // merge combines two items that share a name. A quest item must not hide the real drop.
-func merge(first, second Item) Item {
+func merge(first, second gamedata.Item) gamedata.Item {
 	if first.Classes[0] == "Quest Items" {
 		first, second = second, first
 	}
@@ -225,7 +228,7 @@ func trimMods(raw map[string]rawMod) []string {
 			names[mod.Name] = true
 		}
 	}
-	return sortedKeys(names)
+	return slices.Sorted(maps.Keys(names))
 }
 
 var (
@@ -262,10 +265,10 @@ func diff(label string, old, updated []string) []string {
 	maps.DeleteFunc(added, func(name string, _ bool) bool { return before[name] })
 	maps.DeleteFunc(removed, func(name string, _ bool) bool { return after[name] })
 	var report []string
-	for _, name := range sortedKeys(added) {
+	for _, name := range slices.Sorted(maps.Keys(added)) {
 		report = append(report, fmt.Sprintf("+ %s: %s", label, name))
 	}
-	for _, name := range sortedKeys(removed) {
+	for _, name := range slices.Sorted(maps.Keys(removed)) {
 		report = append(report, fmt.Sprintf("- %s: %s", label, name))
 	}
 	return report
@@ -275,7 +278,7 @@ func diff(label string, old, updated []string) []string {
 
 func writeMap[V any](path string, values map[string]V) error {
 	var entries []string
-	for _, key := range sortedKeys(values) {
+	for _, key := range slices.Sorted(maps.Keys(values)) {
 		name, err := encode(key)
 		if err != nil {
 			return err

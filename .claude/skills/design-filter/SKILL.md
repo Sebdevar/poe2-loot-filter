@@ -42,13 +42,14 @@ go run ./cmd/lootfilter preview frost-witch
 
 - `-gear`: exact class names, comma separated. A wrong one lists the choices.
 - `-defences`: `armour`, `evasion`, `energy-shield`, or two joined with `+`. The goal comes first and is the loudest.
+- `-text`: own text colours, such as `rare=#ff9ad5,magic=#80a0ff`. Kinds: rare, magic, white, unique, currency, gem, quest.
 - `-icon`: minimap shape for the build's rares, `Diamond` by default.
 
 Then:
 
 1. Fill in the rest of `filters/<name>/preferences.md` in the player's own words.
 2. Add the drops they would hate to lose to `expect.json`.
-3. For wishes the options do not cover, edit the files in `filters/<name>/` with the `change-filter` skill. Change the template only when every future filter should get it.
+3. For wishes the options do not cover, edit the files in `filters/<name>/` with the `change-filter` skill. Change `internal/starter/rules.go` only when every future filter should get it.
 4. Currency tiers follow prices from the date in `10-currency.filter`. If that is weeks old or another league, look up current prices and tell the user what moved.
 5. Say plainly what is hidden, and point out choices that can cost loot.
 

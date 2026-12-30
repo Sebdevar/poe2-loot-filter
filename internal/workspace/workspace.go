@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Sebdevar/poe2-loot-filter/internal/expect"
 	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
 	"github.com/Sebdevar/poe2-loot-filter/internal/gamedata"
 )
@@ -110,33 +111,13 @@ func checkExpectations(path, text string, data *gamedata.Data) ([]string, error)
 	if err != nil {
 		return nil, err
 	}
-	var cases []struct {
-		Item   filter.Item `json:"item"`
-		Expect string      `json:"expect"`
-	}
+	var cases []expect.Case
 	if err := json.Unmarshal(raw, &cases); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	var failures []string
-	for i, c := range cases {
-		if c.Expect != "Show" && c.Expect != "Hide" {
-			return nil, fmt.Errorf("%s: case %d: expect must be Show or Hide", path, i+1)
-		}
-		got, err := filter.Explain(text, c.Item, data)
-		if err != nil {
-			return nil, fmt.Errorf("%s: case %d: %w", path, i+1, err)
-		}
-		outcome, where := "Show", "no block matched"
-		if got.Result() == "Hide" {
-			outcome = "Hide"
-		}
-		if len(got.Blocks) > 0 {
-			where = fmt.Sprintf("dist line %d", got.Blocks[len(got.Blocks)-1].Line)
-		}
-		if outcome != c.Expect {
-			failures = append(failures, fmt.Sprintf("case %d, %s: expected %s, got %s (%s)",
-				i+1, c.Item["BaseType"], c.Expect, outcome, where))
-		}
+	failures, err := expect.Check(cases, text, data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return failures, nil
 }

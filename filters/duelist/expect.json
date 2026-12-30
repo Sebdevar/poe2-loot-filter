@@ -16,6 +16,8 @@
   {"item": {"BaseType": "Saw Blade", "Rarity": "Normal"}, "expect": "Hide"},
   {"item": {"BaseType": "Saw Blade", "Rarity": "Normal", "Sockets": 1}, "expect": "Show"},
   {"item": {"BaseType": "Saw Blade", "Rarity": "Normal", "Quality": 5}, "expect": "Show"},
+  {"item": {"BaseType": "Saw Blade", "Rarity": "Unique"}, "expect": "Show"},
+  {"item": {"BaseType": "Lizardscale Boots", "Rarity": "Unique"}, "expect": "Show"},
   {"item": {"BaseType": "Barbed Spear", "Rarity": "Magic"}, "expect": "Show"},
   {"item": {"BaseType": "Ringed Buckler", "Rarity": "Magic"}, "expect": "Show"},
   {"item": {"BaseType": "Lizardscale Boots", "Rarity": "Magic"}, "expect": "Show"},

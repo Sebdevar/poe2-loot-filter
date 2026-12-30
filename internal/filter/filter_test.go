@@ -12,7 +12,7 @@ import (
 
 func load(t *testing.T) (*gamedata.Data, string) {
 	t.Helper()
-	data, err := gamedata.Load("../../data")
+	data, err := gamedata.Load(os.DirFS("../../data"))
 	if err != nil {
 		t.Fatal(err)
 	}

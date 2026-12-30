@@ -9,12 +9,17 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
 	"github.com/Sebdevar/poe2-loot-filter/internal/gamedata"
+	"github.com/Sebdevar/poe2-loot-filter/internal/palette"
 	"github.com/Sebdevar/poe2-loot-filter/internal/preview"
+	"github.com/Sebdevar/poe2-loot-filter/internal/refresh"
+	"github.com/Sebdevar/poe2-loot-filter/internal/site"
 	"github.com/Sebdevar/poe2-loot-filter/internal/starter"
+	"github.com/Sebdevar/poe2-loot-filter/internal/theme"
 	"github.com/Sebdevar/poe2-loot-filter/internal/workspace"
 )
 
@@ -23,11 +28,13 @@ const usage = `Usage: lootfilter <command>
   find <word> [-limit n]              search base types by name or class
   lint <file> [-errors]               check a filter; -errors hides warnings
   explain <file> <property=value>...  show which blocks an item hits
-  new <name> -gear <classes> -defences <types> [-accent red] [-hide level] [-icon shape]
+  new <name> -gear <classes> -defences <types> [-accent red] [-text rare=#ff9ad5,...]
+      [-hide level] [-icon shape]
                                       write a starter filter to filters/<name>/
   build <name> [-install]             join, check and test filters/<name>/ into dist/
   preview <name>... [-ground image]   draw built filters side by side in dist/preview.html
   preview -accents [-ground image]    draw a starter filter in every accent colour
+  site [-serve address]               build the web page in dist/site/, and show it on this computer
   refresh                             update game data and check the syntax page
 `
 
@@ -62,13 +69,13 @@ func run(args []string, out io.Writer) error {
 	}
 	command, args := args[0], args[1:]
 	if command == "refresh" {
-		report, err := gamedata.Refresh(context.Background(), filepath.Join(root, "data"))
+		report, err := refresh.Run(context.Background(), filepath.Join(root, "data"))
 		if err == nil {
 			fmt.Fprintln(out, strings.Join(report, "\n"))
 		}
 		return err
 	}
-	data, err := gamedata.Load(filepath.Join(root, "data"))
+	data, err := gamedata.Load(os.DirFS(filepath.Join(root, "data")))
 	if err != nil {
 		return err
 	}
@@ -86,6 +93,8 @@ func run(args []string, out io.Writer) error {
 		return a.build(args)
 	case "preview":
 		return a.preview(args)
+	case "site":
+		return a.site(args)
 	}
 	return fmt.Errorf("unknown command %q\n\n%s", command, usage)
 }
@@ -258,6 +267,7 @@ func (a app) create(args []string) error {
 	gear := flags.String("gear", "", "")
 	defences := flags.String("defences", "", "")
 	accent := flags.String("accent", "red", "")
+	texts := flags.String("text", "", "")
 	hide := flags.String("hide", starter.HideLevels[0], "")
 	icon := flags.String("icon", "Diamond", "")
 	args, err := parse(flags, args, 1)
@@ -265,7 +275,7 @@ func (a app) create(args []string) error {
 		return err
 	}
 	settings := starter.Settings{Name: args[0], Gear: list(*gear), Defences: list(*defences), Hide: *hide, Icon: *icon}
-	if settings.Accent, err = starter.ParseAccent(*accent); err != nil {
+	if settings.Theme, err = parseTheme(*accent, *texts); err != nil {
 		return err
 	}
 	dir, err := starter.Create(filepath.Join(a.root, "filters"), settings, a.data)
@@ -273,10 +283,27 @@ func (a app) create(args []string) error {
 		return err
 	}
 	fmt.Fprintln(a.out, "created", dir)
-	if settings.Accent.Clash != "" {
-		fmt.Fprintf(a.out, "note: this accent is close to %s\n", settings.Accent.Clash)
+	warnings := settings.Theme.Warnings()
+	for _, warning := range slices.Concat(warnings.Accent, warnings.Text) {
+		fmt.Fprintln(a.out, "note:", warning)
 	}
 	return nil
+}
+
+// parseTheme reads an accent, and text colours like rare=#ff9ad5,magic=#80a0ff.
+func parseTheme(accent, texts string) (theme.Theme, error) {
+	color, err := theme.ParseAccent(accent)
+	chosen := theme.Theme{Accent: color, Text: map[string]palette.Color{}}
+	if err != nil {
+		return chosen, err
+	}
+	for _, pair := range list(texts) {
+		kind, code, _ := strings.Cut(pair, "=")
+		if chosen.Text[kind], err = palette.Parse(code); err != nil {
+			return chosen, fmt.Errorf("text colours look like rare=#ff9ad5: %w", err)
+		}
+	}
+	return chosen, nil
 }
 
 // list splits a comma separated flag.
@@ -300,11 +327,11 @@ func (a app) preview(args []string) error {
 	}
 	var looks []preview.Look
 	if *accents {
-		for _, accent := range starter.Accents {
+		for _, accent := range theme.Accents {
 			text, err := starter.Text(starter.Settings{
 				Name: accent.Name, Gear: []string{"Two Hand Swords"}, Defences: []string{"evasion", "armour+evasion"},
-				Hide: starter.HideLevels[0], Accent: accent, Icon: "Diamond",
-			}, a.data)
+				Hide: starter.HideLevels[0], Icon: "Diamond", Theme: theme.Theme{Accent: accent.Color},
+			})
 			if err != nil {
 				return err
 			}
@@ -334,4 +361,22 @@ func (a app) preview(args []string) error {
 	}
 	fmt.Fprintln(a.out, "drew", path)
 	return nil
+}
+
+func (a app) site(args []string) error {
+	flags := flag.NewFlagSet("site", flag.ContinueOnError)
+	address := flags.String("serve", "", "")
+	if _, err := parse(flags, args, 0); err != nil {
+		return err
+	}
+	dir := filepath.Join(a.root, "dist", "site")
+	if err := site.Build(a.root, dir); err != nil {
+		return err
+	}
+	fmt.Fprintln(a.out, "built", dir)
+	if *address == "" {
+		return nil
+	}
+	fmt.Fprintf(a.out, "open http://%s, stop with Ctrl+C\n", *address)
+	return site.Serve(*address, dir)
 }

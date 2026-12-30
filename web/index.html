@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loot filter maker for Path of Exile 2</title>
+<meta name="description" content="Make your own Path of Exile 2 loot filter: pick your build and colours, see your drops, download the file.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+
+<main class="ground" id="ground">
+  <header>
+    <h1>Loot filter maker</h1>
+    <p>This is how your drops will look. The game's font and light differ a little.</p>
+  </header>
+  <div id="drops" aria-live="off"><p class="loading">Loading the game's items...</p></div>
+  <div class="views">
+    <fieldset class="chips"><legend>View</legend>
+      <label class="chip"><input type="radio" name="view" value="sorted" checked>Sorted</label>
+      <label class="chip"><input type="radio" name="view" value="loose">Loose pile</label>
+    </fieldset>
+    <fieldset class="chips"><legend>Ground</legend>
+      <label class="chip"><input type="radio" name="ground" value="dark" checked>Dark</label>
+      <label class="chip"><input type="radio" name="ground" value="sand">Sand</label>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="hidden" checked>Show hidden drops</label>
+  </div>
+</main>
+
+<form class="panel" id="panel" hidden>
+  <div class="choices">
+    <h2>Your build</h2>
+    <p class="note">This decides what stands out. Everything else has a good default.</p>
+    <fieldset class="chips" id="weapons"><legend>Weapons</legend></fieldset>
+    <fieldset class="chips" id="offHands"><legend>Off-hands</legend></fieldset>
+    <fieldset class="chips" id="defences"><legend>Armour</legend>
+      <p class="note">Pick your goal first, then anything else you would wear.</p>
+    </fieldset>
+    <fieldset id="accents"><legend>Accent colour</legend>
+      <p class="note">Marks gear for your build with borders and backgrounds.</p>
+      <div class="accents"></div>
+      <div class="warnings" id="accentWarnings" role="status"></div>
+    </fieldset>
+    <fieldset id="texts"><legend>Text colours</legend>
+      <p class="note">Tell you what kind of drop it is.</p>
+      <div class="texts"></div>
+      <div class="warnings" id="textWarnings" role="status"></div>
+      <button type="button" class="link" id="resetText">Reset text colours</button>
+    </fieldset>
+    <fieldset id="hide"><legend>Hide</legend>
+      <p class="note">Gear with sockets or quality always shows.</p>
+    </fieldset>
+    <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="LICENSE-repoe.txt">license</a>).</p>
+  </div>
+  <div class="finish">
+    <p id="summary"></p>
+    <label class="name">File name <input id="name" autocomplete="off" spellcheck="false" maxlength="40"></label>
+    <button class="main">Download filter</button>
+    <p id="result" role="status"></p>
+  </div>
+</form>
+
+<script src="wasm_exec.js"></script>
+<script type="module" src="app.js"></script>
+</html>

@@ -1,4 +1,30 @@
-Show # uniques
+# Like every other rarity, uniques carry the red only when the build can use them.
+
+Show # unique weapons and off-hands for the build
+    Class == "Two Hand Swords" "Spears" "Bucklers"
+    Rarity Unique
+    SetFontSize 37
+    SetTextColor 222 134 72
+    SetBorderColor 214 40 44
+    SetBackgroundColor 38 4 8 215
+    PlayAlertSound 5 130
+    PlayEffect Red
+    MinimapIcon 0 Red Star
+
+Show # unique evasion or armour + evasion
+    Class == "Body Armours" "Helmets" "Gloves" "Boots"
+    Rarity Unique
+    BaseEvasion > 0
+    BaseEnergyShield 0
+    SetFontSize 37
+    SetTextColor 222 134 72
+    SetBorderColor 214 40 44
+    SetBackgroundColor 38 4 8 215
+    PlayAlertSound 5 130
+    PlayEffect Red
+    MinimapIcon 0 Red Star
+
+Show # other uniques: jewellery, and gear for other builds
     Rarity Unique
     SetFontSize 35
     SetTextColor 222 134 72

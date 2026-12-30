@@ -1,11 +1,11 @@
-// Package gamedata loads and refreshes the snapshots in data/.
+// Package gamedata loads the snapshots in data/.
 package gamedata
 
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
+	"io/fs"
+	"maps"
 	"slices"
 )
 
@@ -85,8 +85,8 @@ type Data struct {
 	Extra     map[string]bool   // names the game accepts but the export lacks
 }
 
-// Load reads the snapshots from dir.
-func Load(dir string) (*Data, error) {
+// Load reads the snapshots from a folder, on disk or embedded.
+func Load(files fs.FS) (*Data, error) {
 	d := &Data{Renamed: map[string]Rename{}, Removed: map[string]string{}, Extra: map[string]bool{}}
 	var game struct {
 		Version string `json:"version"`
@@ -98,7 +98,7 @@ func Load(dir string) (*Data, error) {
 		"game.json": &game, "overrides.json": &overrides, "syntax.json": &d.Syntax,
 		"items.json": &d.Items, "classes.json": &d.Classes, "mods.json": &d.Mods,
 	} {
-		if err := readJSON(filepath.Join(dir, name), target); err != nil {
+		if err := readJSON(files, name, target); err != nil {
 			return nil, err
 		}
 	}
@@ -106,51 +106,41 @@ func Load(dir string) (*Data, error) {
 	for _, name := range overrides.ExtraBaseTypes {
 		d.Extra[name] = true
 	}
-	d.ItemNames = sortedKeys(d.Items)
-	return d, d.loadPatches(filepath.Join(dir, "patches"))
+	d.ItemNames = slices.Sorted(maps.Keys(d.Items))
+	return d, d.loadPatches(files)
 }
 
-func (d *Data) loadPatches(dir string) error {
-	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+func (d *Data) loadPatches(files fs.FS) error {
+	names, err := fs.Glob(files, "patches/*.json") // in name order
 	if err != nil {
 		return err
 	}
-	slices.Sort(files)
-	for _, file := range files {
+	for _, name := range names {
 		var patch struct {
 			Patch   string            `json:"patch"`
 			Renamed map[string]string `json:"renamed"`
 			Removed []string          `json:"removed"`
 		}
-		if err := readJSON(file, &patch); err != nil {
+		if err := readJSON(files, name, &patch); err != nil {
 			return err
 		}
 		for from, to := range patch.Renamed {
 			d.Renamed[from] = Rename{To: to, Patch: patch.Patch}
 		}
-		for _, name := range patch.Removed {
-			d.Removed[name] = patch.Patch
+		for _, item := range patch.Removed {
+			d.Removed[item] = patch.Patch
 		}
 	}
 	return nil
 }
 
-func readJSON(path string, target any) error {
-	raw, err := os.ReadFile(path)
+func readJSON(files fs.FS, name string, target any) error {
+	raw, err := fs.ReadFile(files, name)
 	if err != nil {
 		return err
 	}
 	if err := json.Unmarshal(raw, target); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return fmt.Errorf("%s: %w", name, err)
 	}
 	return nil
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for key := range m {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	return keys
 }

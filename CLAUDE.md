@@ -13,7 +13,7 @@ Personal project. The goal is filters written by the user and Claude together, n
 - Only the game can prove that a filter works. After installing, ask the user to load it and report back. Say "passes the checks" until then.
 - When the game contradicts `docs/game-behaviour.md`, fix that file in the same change.
 - Do not copy blocks from published filters. Reading them to learn is fine.
-- The tooling is Go, standard library only. After changing it, run `gofmt -l .`, `go vet ./...`, `staticcheck ./...` and `go test ./...`.
+- The tooling is Go, standard library only. After changing it, run `gofmt -l .`, `go vet ./...`, `staticcheck ./...` and `go test ./...`. After changing `web/`, also look at it: `go run ./cmd/lootfilter site -serve 127.0.0.1:8791`.
 
 ## Where things are
 
@@ -22,5 +22,6 @@ Personal project. The goal is filters written by the user and Claude together, n
 - `docs/feasibility.md`: what can and cannot be done, and ideas for later
 - `docs/style-guide.md`: how labels should look and sound, learned in game. Read it before changing a look
 - `filters/<name>/preferences.md`: what that player wants. Read it before any design decision, and never apply one player's taste to another's filter
-- `internal/starter/template/`: what `new` creates. It changes future filters only
+- `internal/starter/rules.go`: what `new` and the web page create. It changes future filters only
+- `web/`: the web page. It only draws: anything about filters or colours belongs in Go, behind `internal/maker`
 - `docs/sources.md`: where the facts came from

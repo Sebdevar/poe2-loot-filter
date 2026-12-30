@@ -16,9 +16,14 @@ go run ./cmd/lootfilter preview -accents            # draw every accent colour i
 go run ./cmd/lootfilter preview <name> <name>       # compare built filters side by side
 go run ./cmd/lootfilter build <name>                # join filters/<name>/ into dist/, lint it, run its expectations
 go run ./cmd/lootfilter build <name> --install      # same, then copy it to the game folder
+go run ./cmd/lootfilter site -serve 127.0.0.1:8791  # the filter maker, as a web page
 go run ./cmd/lootfilter refresh                     # update item data after a game patch
 go test ./...                                       # test the tooling
 ```
+
+## The web page
+
+The filter maker lets anyone pick a build and colours, see typical drops, and download the filter. `site` builds it in `dist/site/`, ready for any static web host. It runs the same Go code as the command line, compiled to WebAssembly, so both give the same filter. Nothing a player chooses leaves their browser.
 
 ## Skills
 
@@ -37,8 +42,24 @@ go test ./...                                       # test the tooling
 | `data/` | Item, class and modifier names from the game, plus the official syntax as data |
 | `docs/` | Syntax, game behaviour, style guide, what is feasible, sources |
 | `cmd/lootfilter/` | The command line tool |
-| `internal/` | Its packages: `filter` (parse, check, simulate), `gamedata`, `starter` (new filters), `preview`, `workspace` (build, install) |
+| `cmd/lootfilter-web/` | The same code for the web page |
+| `web/` | The page. It draws and asks, and decides nothing about filters |
+| `internal/` | The packages, see below |
 | `dist/` | Built filters (not committed) |
+
+The packages in `internal/`, from the ground up:
+
+| Package | Job |
+|---|---|
+| `palette` | Colour arithmetic |
+| `gamedata`, `refresh` | Load the snapshots in `data/`, update them after a patch |
+| `filter` | Parse, check and simulate filters |
+| `expect` | Check that drops are still shown or hidden as promised |
+| `theme` | A player's accent and text colours, and warnings about them |
+| `starter` | The rules and looks of a new filter |
+| `look` | How a drop's label is drawn |
+| `preview`, `workspace` | Compare filters in a picture, build and install them |
+| `maker`, `site` | Answer the web page, and build it |
 
 The item, class and modifier lists in `data/` come from the [RePoE export](https://github.com/repoe-fork/poe2), under the MIT licence in `data/LICENSE-repoe.txt`. Game content belongs to Grinding Gear Games.
 

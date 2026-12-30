@@ -19,7 +19,7 @@ Hide # <b>white</b>
 `
 
 func TestRender(t *testing.T) {
-	data, err := gamedata.Load("../../data")
+	data, err := gamedata.Load(os.DirFS("../../data"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestRender(t *testing.T) {
 }
 
 func TestRenderRefusesOtherFilesAsGround(t *testing.T) {
-	data, err := gamedata.Load("../../data")
+	data, err := gamedata.Load(os.DirFS("../../data"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestRenderRefusesOtherFilesAsGround(t *testing.T) {
 
 // Two filters for different gear must both show their own rules.
 func TestRenderCoversEveryLook(t *testing.T) {
-	data, err := gamedata.Load("../../data")
+	data, err := gamedata.Load(os.DirFS("../../data"))
 	if err != nil {
 		t.Fatal(err)
 	}

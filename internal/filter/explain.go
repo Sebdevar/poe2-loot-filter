@@ -60,10 +60,18 @@ type Explanation struct {
 
 // Result is Show or Hide, or Default when no block matched.
 func (e Explanation) Result() string {
-	if len(e.Blocks) == 0 {
-		return "Default"
+	if block, ok := e.Decider(); ok {
+		return block.Kind
 	}
-	return e.Blocks[len(e.Blocks)-1].Kind
+	return "Default"
+}
+
+// Decider is the block that had the last word, if any matched.
+func (e Explanation) Decider() (Block, bool) {
+	if len(e.Blocks) == 0 {
+		return Block{}, false
+	}
+	return e.Blocks[len(e.Blocks)-1], true
 }
 
 // Explain simulates which blocks an item hits. It approximates the game, it is not the game.
@@ -87,10 +95,8 @@ func Explain(text string, item Item, data *gamedata.Data) (Explanation, error) {
 			continue
 		}
 		result.Blocks = append(result.Blocks, block)
-		for _, s := range block.Statements {
-			if _, ok := data.Syntax.Actions[s.Keyword]; ok {
-				result.style(s.Keyword, strings.Join(s.texts(), " "))
-			}
+		for _, s := range block.Styles(data) {
+			result.style(s.Keyword, s.Value)
 		}
 		if !block.Continues() {
 			break
@@ -98,6 +104,17 @@ func Explain(text string, item Item, data *gamedata.Data) (Explanation, error) {
 	}
 	result.Assumed = slices.Sorted(maps.Keys(assumed))
 	return result, nil
+}
+
+// Styles are the actions of one block.
+func (b Block) Styles(data *gamedata.Data) []Style {
+	var styles []Style
+	for _, s := range b.Statements {
+		if _, ok := data.Syntax.Actions[s.Keyword]; ok {
+			styles = append(styles, Style{s.Keyword, strings.Join(s.texts(), " ")})
+		}
+	}
+	return styles
 }
 
 func (e *Explanation) style(keyword, value string) {

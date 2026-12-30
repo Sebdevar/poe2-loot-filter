@@ -1,6 +1,6 @@
 # How a filter should look and sound
 
-Learned by testing the duelist filter in game, one screenshot at a time. The starter filter (`internal/starter/template/`) already follows this. Read it before changing a look.
+Learned by testing the duelist filter in game, one screenshot at a time. The starter filter (`internal/starter/rules.go`) already follows this. Read it before changing a look.
 
 ## Each part of a label has one job
 
@@ -8,11 +8,13 @@ Learned by testing the duelist filter in game, one screenshot at a time. The sta
 |---|---|
 | Text colour | Rarity or kind. Gold: rare. Blue: magic. Copper: unique. Bone: currency. Teal: gems. Green: quest |
 | Background | "For your build", in a dark tint of the accent. Everything else stays near black |
-| Border | How good the match is: the brighter the accent, the better |
+| Border | In the accent: for your build, brighter for a better match. Rare jewellery has a faint one, because any build can wear it |
 | Size | Importance, in small steps: 26 for other rares, 33 for build weapons, 40 for jackpots |
 | Bone background, accent text | Jackpot currency only. The one light label, so it cannot be missed |
 
 The accent never replaces a text colour, or the player can no longer see the rarity.
+
+For uniques, rares and magic items alike, gear carries the accent exactly when the build can use it. A test in `internal/starter` holds this.
 
 ## What went wrong before
 
@@ -28,9 +30,9 @@ The accent never replaces a text colour, or the player can no longer see the rar
 
 ## Accents
 
-`-accent` takes red, orange, gold, green, teal, blue, purple, pink, or a code like `#7b2cbf`. Only the hue of a code is used, because the brightness was tuned in game.
+`-accent` takes red, orange, gold, green, teal, blue, purple, pink, or a code like `#7b2cbf`. The whole colour of a code counts: a darker or greyer accent gives darker or greyer borders. Backgrounds have a brightness limit, so text stays readable. `-text rare=#ff9ad5` changes a text colour, and quieter labels of that kind follow.
 
-Red, purple and pink are the clearest. The others are close to a colour that already has a meaning, and `new` says which. They work, but show the player a preview first.
+Red, purple and pink are the clearest. The others are close to a colour that already has a meaning, and `new` and the web page say which. They work, but show the player a preview first.
 
 Only red has been seen in game. The others are calculated to have the same brightness.
 
@@ -43,7 +45,7 @@ Claude cannot hear them, so never describe one. What the duelist player chose is
 | Build weapons and off-hands | 16 at 75 |
 | Goal armour | 11 at 55 |
 | Rare jewellery and jewels | 12 at 40 |
-| Uniques | 5 at 110 |
+| Uniques | 5 at 130 for the build, 5 at 110 for the rest |
 | Jackpot, valuable, crafting currency | 6 at 160, 1 at 100, 2 at 40 |
 | Uncut gems | 2 at 40 |
 
