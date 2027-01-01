@@ -3,9 +3,9 @@ package maker
 import (
 	"encoding/json"
 	"slices"
-	"strings"
 	"testing"
 
+	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
 	"github.com/Sebdevar/poe2-loot-filter/internal/starter"
 )
 
@@ -15,9 +15,9 @@ func ready(m Maker) starter.Settings {
 	return s
 }
 
-func preview(t *testing.T, m Maker, s starter.Settings, area int) Preview {
+func preview(t *testing.T, m Maker, s starter.Settings) Preview {
 	t.Helper()
-	got, err := m.Preview(PreviewRequest{s, area})
+	got, err := m.Preview(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestChoosingInThePreview(t *testing.T) {
 	for _, kind := range starter.Kinds {
 		for _, rarity := range kind.Rarities {
 			s := ready(m)
-			want := !preview(t, m, s, 65).Kinds[kind.ID].Show[rarity]
+			want := !preview(t, m, s).Kinds[kind.ID].Show[rarity]
 			raw, err := json.Marshal(ChooseRequest{s, []string{kind.ID}, []string{rarity}, want})
 			if err != nil {
 				t.Fatal(err)
@@ -38,7 +38,7 @@ func TestChoosingInThePreview(t *testing.T) {
 			if message := call(t, m, "choose", string(raw), &s); message != "" {
 				t.Fatal(message)
 			}
-			got := preview(t, m, s, 65)
+			got := preview(t, m, s)
 			if got.Kinds[kind.ID].Show[rarity] != want {
 				t.Errorf("%s %s: the grid did not change", rarity, kind.ID)
 			}
@@ -78,37 +78,90 @@ func TestBeyondBasic(t *testing.T) {
 	} {
 		s := ready(m)
 		test.change(&s)
-		if got := preview(t, m, s, 65).Beyond; got != test.want {
+		if got := preview(t, m, s).Beyond; got != test.want {
 			t.Errorf("%s: got %q, want %q", name, got, test.want)
 		}
 	}
 }
 
+// A level must not make a type look hidden, or shown, everywhere: the preview has both sides.
 func TestLevelsInThePreview(t *testing.T) {
 	m, _ := open(t)
 	s := ready(m)
-	if preview(t, m, s, 65).UsesLevels {
+	if preview(t, m, s).UsesLevels {
 		t.Error("levels matter before any was chosen")
 	}
-	s.Kinds["Life Flasks"] = starter.KindRule{Outgrown: true}
-	hidden := func(area int) []string {
-		got := preview(t, m, s, area)
-		if !got.UsesLevels || !strings.Contains(got.Summary, "some life flasks, by level") {
-			t.Errorf("got %v, %q", got.UsesLevels, got.Summary)
-		}
-		var names []string
+	ring, flask := "Iron Ring", "Lesser Life Flask"
+	for name, test := range map[string]struct {
+		kind, item    string
+		rule          starter.KindRule
+		shown, hidden []string
+	}{
+		"none":       {"Rings", ring, starter.KindRule{}, []string{"White rings"}, nil},
+		"from":       {"Rings", ring, starter.KindRule{From: 70}, []string{"White rings, from area level 70"}, []string{"White rings, up to area level 69"}},
+		"lowest":     {"Rings", ring, starter.KindRule{From: 1}, []string{"White rings"}, nil},
+		"to":         {"Rings", ring, starter.KindRule{To: 20}, []string{"White rings, up to area level 20"}, []string{"White rings, from area level 21"}},
+		"highest":    {"Rings", ring, starter.KindRule{To: 100}, []string{"White rings"}, nil},
+		"one level":  {"Rings", ring, starter.KindRule{To: 1}, []string{"White rings, only area level 1"}, []string{"White rings, from area level 2"}},
+		"between":    {"Rings", ring, starter.KindRule{From: 20, To: 40}, []string{"White rings, area level 20 to 40"}, []string{"White rings, up to area level 19", "White rings, from area level 41"}},
+		"item level": {"Rings", ring, starter.KindRule{ItemLevel: 75}, []string{"White rings, from item level 75"}, []string{"White rings, up to item level 74"}},
+		"both":       {"Rings", ring, starter.KindRule{From: 10, ItemLevel: 75}, []string{"White rings, from level 75"}, []string{"White rings, up to level 74"}},
+		"impossible": {"Rings", ring, starter.KindRule{From: 50, To: 20}, nil, []string{"White rings"}},
+		"rarity off": {"Rings", ring, starter.KindRule{From: 50, Show: map[string]bool{starter.Normal: false}}, nil, []string{"White rings"}},
+		"outgrown":   {"Life Flasks", flask, starter.KindRule{Outgrown: true}, []string{"White life flasks, up to area level 13"}, []string{"White life flasks, from area level 14"}},
+		"strongest":  {"Life Flasks", "Ultimate Life Flask", starter.KindRule{Outgrown: true}, []string{"Magic life flasks"}, nil},
+	} {
+		s := ready(m)
+		s.Kinds[test.kind] = test.rule
+		got := preview(t, m, s)
+		var shown, hidden []string
 		for _, drop := range got.Drops {
-			if drop.Kind == "Life Flasks" && drop.Hidden {
-				names = append(names, drop.Name)
+			switch {
+			case drop.Name != test.item:
+			case drop.Hidden:
+				hidden = append(hidden, drop.Caption)
+			default:
+				shown = append(shown, drop.Caption)
 			}
 		}
-		return names
+		if !slices.Equal(shown, test.shown) || !slices.Equal(hidden, test.hidden) {
+			t.Errorf("%s: shown %q, hidden %q", name, shown, hidden)
+		}
+		if got.UsesLevels != test.rule.HasLevels() || (got.Kinds[test.kind].Warning != "") != test.rule.Impossible() {
+			t.Errorf("%s: uses levels %v, warning %q", name, got.UsesLevels, got.Kinds[test.kind].Warning)
+		}
 	}
-	if low, high := hidden(5), hidden(40); len(low) > 0 || !slices.Equal(high, []string{"Lesser Life Flask"}) {
-		t.Errorf("hidden at 5: %v, at 40: %v", low, high)
+}
+
+// The ranges in the captions must be what the filter does at every single level.
+func TestStepsMissNothing(t *testing.T) {
+	m, data := open(t)
+	s := ready(m)
+	s.Kinds = map[string]starter.KindRule{
+		"Rings": {From: 20, To: 40}, "Charms": {From: 5, ItemLevel: 30}, "Life Flasks": {Outgrown: true, To: 90},
+		starter.KindWeapons: {ItemLevel: 50}, starter.KindOtherGear: {To: 60},
 	}
-	s.Kinds["Life Flasks"] = starter.KindRule{From: 50, To: 20}
-	if preview(t, m, s, 30).Kinds["Life Flasks"].Warning == "" {
-		t.Error("no warning about levels that cannot both hold")
+	text, err := starter.Text(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filter.Parse(text)
+	var every []int
+	for level := starter.Levels.Min; level <= starter.Levels.Max; level++ {
+		every = append(every, level)
+	}
+	for _, sample := range starter.Samples(s, data) {
+		kind, _ := s.KindOf(data.Items[sample.Item["BaseType"]])
+		got, err := m.spans(file, sample.Item, s.Kinds[kind.ID].Steps())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := m.spans(file, sample.Item, every)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.EqualFunc(got, want, func(a, b span) bool { return a.from == b.from && a.to == b.to && a.hidden() == b.hidden() }) {
+			t.Errorf("%s: got %d ranges, want %d", sample.Caption, len(got), len(want))
+		}
 	}
 }

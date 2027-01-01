@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
@@ -90,14 +89,8 @@ type Preview struct {
 	Missing    string            `json:"missing"`    // what to choose before downloading, if anything
 
 	Kinds      map[string]KindState `json:"kinds"`
-	UsesLevels bool                 `json:"usesLevels"` // the area level matters
+	UsesLevels bool                 `json:"usesLevels"` // where an item drops matters
 	Beyond     string               `json:"beyond"`     // the simplest level of the page that shows all changes, or empty for Basic
-}
-
-// PreviewRequest is the settings of a filter, and where the drops are.
-type PreviewRequest struct {
-	Settings  starter.Settings `json:"settings"`
-	AreaLevel int              `json:"areaLevel"`
 }
 
 // KindState is what the filter does with one kind of item.
@@ -189,8 +182,7 @@ func (m Maker) Options() Options {
 }
 
 // Preview runs typical drops through the filter that these settings give.
-func (m Maker) Preview(request PreviewRequest) (Preview, error) {
-	s := request.Settings
+func (m Maker) Preview(s starter.Settings) (Preview, error) {
 	text, err := starter.Text(s)
 	if err != nil {
 		return Preview{}, err
@@ -210,24 +202,13 @@ func (m Maker) Preview(request PreviewRequest) (Preview, error) {
 	if err := s.CheckComplete(); err != nil {
 		preview.Missing = capital(err.Error()) + "."
 	}
-	file, level := filter.Parse(text), strconv.Itoa(request.AreaLevel)
+	file := filter.Parse(text)
 	for _, sample := range starter.Samples(s, m.data) {
-		item := maps.Clone(sample.Item)
-		item["AreaLevel"], item["ItemLevel"] = level, level // items drop with about the level of the area
-		got, err := file.Explain(item, m.data)
+		drops, err := m.drops(s, file, sample)
 		if err != nil {
 			return Preview{}, err
 		}
-		name := sample.Item["BaseType"]
-		if sample.Item["Quality"] != "" {
-			name = "Superior " + name // as the game does
-		}
-		class := m.data.Items[sample.Item["BaseType"]].Classes[0]
-		preview.Drops = append(preview.Drops, Drop{
-			Look: editable(sample.Look, sample.Kind, sample.Item["Rarity"]), Kind: sample.Kind, Rarity: sample.Item["Rarity"],
-			Name: name, Group: sample.Group, Caption: sample.Caption, Hidden: got.Result() == "Hide",
-			Label: look.Of(got.Styles, sample.Item["Rarity"], class),
-		})
+		preview.Drops = append(preview.Drops, drops...)
 	}
 	return preview, nil
 }

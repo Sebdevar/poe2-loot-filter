@@ -1,0 +1,92 @@
+package maker
+
+import (
+	"fmt"
+	"maps"
+	"strconv"
+
+	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
+	"github.com/Sebdevar/poe2-loot-filter/internal/look"
+	"github.com/Sebdevar/poe2-loot-filter/internal/starter"
+)
+
+// span is a range of levels where the filter treats an item the same way.
+type span struct {
+	from, to int
+	got      filter.Explanation
+}
+
+// drops shows what happens to a sample: once if its level makes no difference, or else
+// once for each range of levels, so the player sees both when it shows and when it is hidden.
+func (m Maker) drops(s starter.Settings, file filter.File, sample starter.Sample) ([]Drop, error) {
+	base := sample.Item["BaseType"]
+	kind, _ := s.KindOf(m.data.Items[base])
+	rule := s.Kinds[kind.ID]
+	spans, err := m.spans(file, sample.Item, rule.Steps())
+	if err != nil {
+		return nil, err
+	}
+	name, rarity := base, sample.Item["Rarity"]
+	if sample.Item["Quality"] != "" {
+		name = "Superior " + name // as the game does
+	}
+	var drops []Drop
+	for _, span := range spans {
+		caption := sample.Caption
+		if len(spans) > 1 {
+			caption += ", " + span.words(rule)
+		}
+		drops = append(drops, Drop{
+			Look: editable(sample.Look, sample.Kind, rarity), Kind: sample.Kind, Rarity: rarity,
+			Name: name, Group: sample.Group, Caption: caption, Hidden: span.hidden(),
+			Label: look.Of(span.got.Styles, rarity, m.data.Items[base].Classes[0]),
+		})
+	}
+	return drops, nil
+}
+
+// spans asks the filter itself, so the preview cannot disagree with it.
+func (m Maker) spans(file filter.File, item filter.Item, steps []int) ([]span, error) {
+	var spans []span
+	for i, from := range steps {
+		next := span{from: from, to: starter.Levels.Max}
+		if i+1 < len(steps) {
+			next.to = steps[i+1] - 1
+		}
+		placed, level := maps.Clone(item), strconv.Itoa(from)
+		placed["AreaLevel"], placed["ItemLevel"] = level, level // items drop with about the level of the area
+		var err error
+		if next.got, err = file.Explain(placed, m.data); err != nil {
+			return nil, err
+		}
+		if last := len(spans) - 1; last >= 0 && spans[last].hidden() == next.hidden() {
+			spans[last].to = next.to
+			continue
+		}
+		spans = append(spans, next)
+	}
+	return spans, nil
+}
+
+func (s span) hidden() bool { return s.got.Result() == "Hide" }
+
+// words say which levels these are, like "from area level 70".
+func (s span) words(rule starter.KindRule) string {
+	area := rule.From > 0 || rule.To > 0 || rule.Outgrown
+	level := "level" // of both
+	switch {
+	case rule.ItemLevel == 0:
+		level = "area level"
+	case !area:
+		level = "item level"
+	}
+	switch {
+	case s.from == s.to:
+		return fmt.Sprintf("only %s %d", level, s.from)
+	case s.from == starter.Levels.Min:
+		return fmt.Sprintf("up to %s %d", level, s.to)
+	case s.to == starter.Levels.Max:
+		return fmt.Sprintf("from %s %d", level, s.from)
+	}
+	return fmt.Sprintf("%s %d to %d", level, s.from, s.to)
+}

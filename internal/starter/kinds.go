@@ -85,6 +85,20 @@ var Levels = Range{1, 100}
 // HasLevels reports whether the area or the item level matters. That never hides a unique.
 func (r KindRule) HasLevels() bool { return r.From > 0 || r.To > 0 || r.ItemLevel > 0 || r.Outgrown }
 
+// Steps are the levels from which the rule can do something else than one level lower,
+// beginning with the lowest level there is.
+func (r KindRule) Steps() []int {
+	steps := []int{Levels.Min, r.From, r.To + 1, r.ItemLevel}
+	if r.Outgrown {
+		for _, next := range flaskSizes[1:] {
+			steps = append(steps, next.level+outgrownAfter)
+		}
+	}
+	steps = slices.DeleteFunc(steps, func(level int) bool { return level < Levels.Min || level > Levels.Max })
+	slices.Sort(steps)
+	return slices.Compact(steps)
+}
+
 // Impossible reports whether no area level is both high and low enough.
 func (r KindRule) Impossible() bool { return r.To > 0 && r.From > r.To }
 

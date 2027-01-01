@@ -31,7 +31,6 @@
       <label class="chip"><input type="radio" name="ground" value="sand">Sand</label>
     </fieldset>
     <label class="check"><input type="checkbox" id="hidden" checked>Show hidden drops</label>
-    <label class="area" id="area" hidden>As if you are in a level <output></output> area <input type="range" name="area"></label>
   </div>
 </main>
 
@@ -62,6 +61,7 @@
     <h2 tabindex="-1">Check a drop</h2>
     <p class="note">In the game, point at an item and press Ctrl+C. Then press Ctrl+V anywhere on this page.</p>
     <textarea name="text" rows="7" placeholder="Item Class: ..." aria-label="Copied item" autocomplete="off" spellcheck="false"></textarea>
+    <label class="area" id="area" hidden>Area level <output></output> <input type="range" name="area"></label>
     <div class="warnings" role="status"></div>
     <div class="checked" hidden>
       <div class="patch"></div>

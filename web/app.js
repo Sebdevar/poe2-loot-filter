@@ -20,7 +20,6 @@ const check = find("#check");
 const finish = find("#finish");
 const result = find("#result");
 const notice = find("#kept");
-const area = find("#area");
 
 // What the side shows: the build, one look, the single items, or a drop to check.
 const BUILD = { view: "build" };
@@ -87,7 +86,6 @@ async function start(ask) {
   let side = BUILD;
   let level = store.loadLevel();
   let openKind = ""; // whose levels and looks the grid shows
-  const areaLevel = () => Number(area.querySelector("input").value);
 
   // The item whose own look is being edited, if any.
   const ownItem = () => preview.changed.find((name) => itemLook(name) === side.look);
@@ -133,9 +131,12 @@ async function start(ask) {
 
   function checkDrop() {
     const text = check.elements.text.value;
+    const areaLevel = Number(check.elements.area.value);
+    area.hidden = !preview.usesLevels;
+    area.querySelector("output").value = areaLevel;
     if (!text.trim()) return showCheck(check, {});
     try {
-      showCheck(check, { checked: ask("check", { settings, text, areaLevel: areaLevel() }) });
+      showCheck(check, { checked: ask("check", { settings, text, areaLevel }) });
     } catch (error) {
       showCheck(check, { problem: error.message });
     }
@@ -164,7 +165,7 @@ async function start(ask) {
   }
 
   function update() {
-    preview = ask("preview", { settings, areaLevel: areaLevel() });
+    preview = ask("preview", settings);
     // The page wears the player's accent too.
     document.documentElement.style.setProperty("--accent", settings.theme.accent);
     showSettings(panel, options, settings);
@@ -172,8 +173,6 @@ async function start(ask) {
     showLevel(panel, level, preview.beyond);
     showKinds(panel, preview.kinds);
     showGrid(grid, settings.kinds, preview.kinds, { expert: level === "expert", open: openKind });
-    area.hidden = level !== "expert" && !preview.usesLevels;
-    area.querySelector("output").value = areaLevel();
     find("#summary").textContent = preview.missing || preview.summary;
     result.textContent = "";
     draw();
@@ -203,9 +202,10 @@ async function start(ask) {
   }
 
   const grid = find("#grid");
+  const area = find("#area"); // only matters to a filter that uses levels
   buildPanel(panel, options);
   buildGrid(grid, options);
-  Object.assign(area.querySelector("input"), { min: options.levels.min, max: options.levels.max, value: 65 });
+  Object.assign(check.elements.area, { min: options.levels.min, max: options.levels.max, value: 65 });
   buildEditor(editor, options.editor, sounds.playable);
   buildItems(items, options.treatments);
   finish.elements.name.value = settings.name;
@@ -378,9 +378,7 @@ async function start(ask) {
     const drop = target.closest(".drop");
     if (drop) open(onDrop(drop));
   });
-  area.addEventListener("input", update);
   ground.addEventListener("change", ({ target }) => {
-    if (target.name === "area") return;
     if (target.name === "ground") ground.classList.toggle("sand", target.value === "sand");
     else draw();
   });
