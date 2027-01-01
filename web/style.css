@@ -130,6 +130,8 @@ input[type=search] { width: 100%; padding: 7px 10px; background: var(--stone-up)
 .name { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; white-space: nowrap; }
 .name input { flex: 1; min-width: 0; padding: 5px 8px; background: var(--stone-up); border: 1px solid var(--edge); border-radius: 3px; }
 .go { display: flex; gap: 10px; }
+.go button { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
+.finish #result .link { margin: 0; padding: 0; }
 .side { padding: 11px 15px; background: none; border: 1px solid var(--edge); border-radius: 3px; white-space: nowrap; }
 .side:hover { background: var(--stone-up); }
 .notice { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; margin: 0 24px 8px; padding: 8px 14px; background: #0f0d0ad9; border-left: 3px solid var(--accent); }

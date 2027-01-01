@@ -31,7 +31,7 @@ The filter maker shows typical drops as they will look, and has three levels:
 - **Advanced**: choose which rarities show for each type of item, change text colours, and click any drop to change how it looks and sounds.
 - **Expert**: set area and item levels for each type, with a separate item level for the magic ones of each weapon, hide flasks you have outgrown, and treat single items differently.
 
-On every level, paste an item copied in the game to see which rule decides about it, and undo or redo any change (Ctrl+Z, Ctrl+Y) until you close the page. **How to use it in the game** says where the file goes and how to update it. Changes from a higher level keep counting in a lower one, and the page says so.
+On every level, paste an item copied in the game to see which rule decides about it, and undo or redo any change (Ctrl+Z, Ctrl+Y) until you close the page. **How to use it in the game** says where the file goes and how to update it. In Chrome and Edge, **Save to game** puts it there: you choose the folder once, and the page asks before it replaces a file that it did not save last. Changes from a higher level keep counting in a lower one, and the page says so.
 
 `site` builds it in `dist/site/`. Every push to `main` runs the checks and, if they pass, publishes it to GitHub Pages. It runs the same Go code as the command line, compiled to WebAssembly, so both give the same filter. Nothing a player chooses leaves their browser: the page may not contact any other site. The page remembers your settings in your browser. A downloaded filter also carries them in its last line, so the page can open it again to change it. **Copy link** gives a link that contains them; opening one never overwrites your own filter without a way back.
 

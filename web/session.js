@@ -4,7 +4,7 @@ import { putAside } from "./kept.js";
 import { takeLink } from "./link.js";
 import * as store from "./store.js";
 
-/** The filter to begin with: from a link, from the last visit, or the defaults. */
+/** The filter to begin with: from a link, from the last visit, or the defaults. Linked says if it was a link. */
 export async function firstFilter(ask, defaults) {
   const kept = store.loadKept();
   let mine = null;
@@ -20,7 +20,7 @@ export async function firstFilter(ask, defaults) {
     if (linked) {
       const settings = ask("restore", linked);
       const first = { settings, kept: putAside(kept, { reason: "link", current: mine, next: settings, defaults }) };
-      return { first, saved: store.saveFilter(first), problem };
+      return { first, linked: true, saved: store.saveFilter(first), problem };
     }
   } catch (error) {
     problem = `The link could not be opened: ${error.message}.`;

@@ -4,18 +4,19 @@ import { canFocus, isTextField } from "./dom.js";
 import { buildEditor, showLook } from "./editor.js";
 import { createEdits, itemLook, itemOfLook } from "./edits.js";
 import { loadEngine } from "./engine.js";
-import { readFilter, receiveFiles, saveFile } from "./files.js";
-import { buildFinish, offerLink, showFinish, tell } from "./finish.js";
+import { readFilter, receiveFiles } from "./files.js";
+import { buildFinish, showFinish, tell } from "./finish.js";
+import { canSaveToFolder, forgetLastSaved } from "./folder.js";
 import { buildGrid, focusKind, showGrid } from "./grid.js";
 import { drawDrops } from "./ground.js";
 import { buildItems, showItem } from "./items.js";
-import { makeLink } from "./link.js";
 import { buildNotice, showNotice } from "./notice.js";
 import { buildPanel, showChanged, showColorWarnings, showImproved, showKinds, showLevel, showSaved, showSettings } from "./panel.js";
 import { firstFilter, startSession } from "./session.js";
 import { BUILD, CHECK, createSide, onDrop, onItem, onLook } from "./side.js";
 import { loadSounds } from "./sound.js";
 import * as store from "./store.js";
+import { createTakeaway } from "./takeaway.js";
 import { buildUndo, showUndo } from "./undo.js";
 
 const find = (selector) => document.querySelector(selector);
@@ -125,6 +126,7 @@ async function start(ask) {
   /** Shows another filter in place of the current one. */
   function replace(reason, settings) {
     side.show(BUILD);
+    forgetLastSaved();
     session.replace(reason, settings);
   }
 
@@ -211,32 +213,13 @@ async function start(ask) {
     openDrop: (drop) => side.open(onDrop(drop)),
     openItem,
   });
-  buildFinish(finish, {
-    rename: edits.rename,
-    download() {
-      try {
-        const file = ask("download", session.settings);
-        saveFile(file);
-        tell(finish, `Downloaded ${file.name}. Move it to the game's folder, then press reload in the game. “How to use it in the game” shows where.`);
-      } catch (error) {
-        tell(finish, `Nothing downloaded: ${error.message}.`);
-      }
-    },
-    async copyLink() {
-      const link = await makeLink(session.settings);
-      try {
-        await navigator.clipboard.writeText(link);
-        tell(finish, "Link copied. It contains all your settings.");
-      } catch {
-        offerLink(finish, link);
-      }
-    },
-  });
+  buildFinish(finish, canSaveToFolder, { rename: edits.rename, ...createTakeaway(finish, session, ask) });
   buildNotice(notice, {
     takeBack() {
       try {
         const settings = ask("restore", session.kept.settings);
         side.show(BUILD);
+        forgetLastSaved();
         session.takeBack(settings);
       } catch (error) {
         tell(finish, `Your earlier filter could not be opened: ${error.message}.`);
@@ -290,6 +273,7 @@ async function start(ask) {
   find("#side").hidden = find("#skip").hidden = false;
   update();
   tell(finish, first.problem);
+  if (first.linked) forgetLastSaved();
 }
 
 try {

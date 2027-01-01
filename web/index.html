@@ -159,13 +159,15 @@
           <li>Download it again, and replace the old file in that folder. The name must stay the same.</li>
           <li>Press reload in the same place. The game can keep running.</li>
         </ol>
+        <p class="can-save">“Save to game” puts the file in that folder for you, both times. You choose the folder once.</p>
       </div>
     </details>
     <p id="summary" role="status"></p>
     <p id="result" role="status"></p>
     <label class="name">File name <input id="name" autocomplete="off" spellcheck="false" maxlength="40"></label>
     <div class="go">
-      <button class="main">Download filter</button>
+      <button class="main can-save">Save to game</button>
+      <button type="button" class="side" id="download">Download</button>
       <button type="button" class="side" id="copyLink">Copy link</button>
     </div>
   </form>
