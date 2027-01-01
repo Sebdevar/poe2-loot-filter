@@ -24,4 +24,5 @@ Personal project. The goal is filters written by the user and Claude together, n
 - `filters/<name>/preferences.md`: what that player wants. Read it before any design decision, and never apply one player's taste to another's filter
 - `internal/starter/rules.go`: what `new` and the web page create. It changes future filters only
 - `web/`: the web page, for computers (portrait side screens too), not phones. It only draws: anything about filters or colours belongs in Go, behind `internal/maker`
+- `docs/other-tools.md`: what other filter makers do well and badly, and ideas from them
 - `docs/sources.md`: where the facts came from
