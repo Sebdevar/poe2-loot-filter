@@ -28,7 +28,6 @@ Reading other tools to learn is fine. Copying their filter blocks, looks or soun
 
 | Idea | Seen at | Notes |
 |---|---|---|
-| Strictness: hide more as the character grows | FilterBlade, PoE2 Filters | See `docs/feasibility.md` |
 | Showing the filter text | AnnulFilter (beta) | For players who want to check or learn |
 | Ready-made colour schemes | Lootfilter, PoE2 Filters | The accent colour covers part of this |
 

@@ -242,13 +242,27 @@ func (s Settings) Choose(kinds, rarities []string, show bool) (Settings, error) 
 				rule.Show[rarity] = show
 			}
 		}
-		if len(rule.Show) == 0 && !rule.HasLevels() {
-			delete(s.Kinds, id)
-		} else {
-			s.Kinds[id] = rule
-		}
+		s.setRule(id, rule)
 	}
 	return s, nil
+}
+
+// setRule keeps a rule only if it says anything.
+func (s Settings) setRule(kind string, rule KindRule) {
+	if len(rule.Show) == 0 && !rule.HasLevels() {
+		delete(s.Kinds, kind)
+		return
+	}
+	s.Kinds[kind] = rule
+}
+
+// setChange keeps a change only if it says anything.
+func (s Settings) setChange(look string, change Change) {
+	if change == (Change{}) {
+		delete(s.Changes, look)
+		return
+	}
+	s.Changes[look] = change
 }
 
 // forgetShow removes an older choice about looks that only rare gear of this kind has.
@@ -260,10 +274,7 @@ func (s Settings) forgetShow(k Kind, rarity string) {
 	for _, look := range k.looks(rarity, len(Defences)) {
 		if change, ok := s.Changes[look]; ok {
 			change.Show = nil
-			s.Changes[look] = change
-			if change == (Change{}) {
-				delete(s.Changes, look)
-			}
+			s.setChange(look, change)
 		}
 	}
 }
@@ -520,25 +531,59 @@ func (k Kind) name() string {
 	return strings.ToLower(k.Label)
 }
 
-// Hidden says in words what the player's choices about kinds hide.
+// Hidden says in words what the player's choices about kinds hide, as briefly as it can.
 func (s Settings) Hidden() []string {
 	var hidden []string
 	for _, rarity := range Rarities {
-		var names []string
+		var hides, shows []string
 		for _, kind := range Kinds {
-			if slices.Contains(kind.Rarities, rarity) && !s.Shows(kind, rarity) {
-				names = append(names, kind.name())
+			switch {
+			case !slices.Contains(kind.Rarities, rarity):
+			case s.Shows(kind, rarity):
+				shows = append(shows, kind.name())
+			default:
+				hides = append(hides, kind.name())
 			}
 		}
-		if last := len(names) - 1; last >= 0 {
-			words := names[last]
-			if last > 0 {
-				words = strings.Join(names[:last], ", ") + " and " + words
+		if len(hides) == 0 {
+			continue
+		}
+		words := list(hides)
+		if len(shows) < len(hides) {
+			words = "equipment"
+			if len(shows) > 0 {
+				words += " except " + list(shows)
 			}
-			hidden = append(hidden, strings.ToLower(RarityNames[rarity])+" "+words)
+		}
+		hidden = append(hidden, strings.ToLower(RarityNames[rarity])+" "+words)
+	}
+	return append(hidden, s.hiddenByLevel()...)
+}
+
+func (s Settings) hiddenByLevel() []string {
+	var hidden, outgrown []string
+	for _, kind := range Kinds {
+		rule := s.RuleFor(kind)
+		if rule.Outgrown {
+			outgrown = append(outgrown, kind.name())
+		}
+		if rule.Outgrown = false; rule.HasLevels() {
+			hidden = append(hidden, "some "+kind.name()+", by level")
 		}
 	}
+	if len(outgrown) > 0 {
+		hidden = append(hidden, "outgrown "+list(outgrown))
+	}
 	return hidden
+}
+
+// list joins names like "rings, belts and charms".
+func list(names []string) string {
+	last := len(names) - 1
+	if last == 0 {
+		return names[0]
+	}
+	return strings.Join(names[:last], ", ") + " and " + names[last]
 }
 
 // OnlyInKinds reports whether all drops with this look belong to a kind, so that Hidden tells about them.

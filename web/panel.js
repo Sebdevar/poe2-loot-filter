@@ -9,7 +9,7 @@ function chip(name, value, label) {
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 /**
- * Fills the panel with the choices. Actions: setBuild, toggleGear, toggleDefence, showKind, setLevel,
+ * Fills the panel with the choices. Actions: setBuild, toggleGear, toggleDefence, setStep, showKind, setLevel,
  * setAccent, setText, resetText, openLook, openItem. Colours that the player drags come with a gesture.
  */
 export function buildPanel(panel, options, actions) {
@@ -19,6 +19,8 @@ export function buildPanel(panel, options, actions) {
   find("#weapons").append(...options.weapons.map((name) => chip("gear", name, name)));
   find("#offHands").append(...options.offHands.map((name) => chip("gear", name, name)));
   find("#defences").append(...options.defences.map(({ id, label }) => chip("defence", id, label)));
+  find("#steps .note").before(...options.steps.map(({ id, label }) =>
+    element("label", { className: "chip" }, element("input", { type: "radio", name: "step", value: id }), label)));
   find("#kinds .note").before(...options.kinds.filter(({ gear }) => !gear).map(({ id, label }) => chip("kind", id, label)));
   find("#accents .accents").append(
     ...options.accents.map(({ name, color }) => element("button", {
@@ -33,6 +35,7 @@ export function buildPanel(panel, options, actions) {
   panel.addEventListener("input", ({ target }) => {
     if (target.name === "gear") actions.toggleGear(target.value);
     else if (target.name === "defence") actions.toggleDefence(target.value);
+    else if (target.name === "step") actions.setStep(target.value);
     else if (target.name === "kind") actions.showKind(target.value, target.checked);
     else if (target.name === "level") actions.setLevel(target.value);
     else if (target.name === "text") actions.setText(target.id.replace("text-", ""), target.value, target.id);
@@ -81,6 +84,13 @@ export function showLevel(panel, level, { beyond, missing }) {
   if (carried.hidden) return;
   carried.querySelector("span").textContent = `This filter also has changes from ${capital(beyond)}. They still count.`;
   carried.querySelector("button").value = beyond;
+}
+
+/** Shows how much the filter hides, or that the player has a mix of their own. */
+export function showStep(panel, steps, current) {
+  for (const radio of panel.querySelectorAll("[name=step]")) radio.checked = radio.value === current;
+  const step = steps.find(({ id }) => id === current);
+  write(panel.querySelector("#steps .note"), step?.note ?? "You have your own mix now. Picking a step replaces it.");
 }
 
 /** Shows which types of item have anything to see, apart from uniques. */

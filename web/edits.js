@@ -28,6 +28,8 @@ export function createEdits(session, ask) {
 
     /** Shows or hides rarities of kinds of item. No rarities means what the switches in Basic are about. */
     choose: (kinds, rarities, show) => session.change(ask("choose", { settings: session.settings, kinds, rarities, show })),
+    /** Hides as much as one of the steps, in place of what the player chose to show. */
+    setStep: (step) => session.change(ask("step", { settings: session.settings, step })),
     changeKind,
     setMagicLevel: (kind, name, lowest) =>
       changeKind(kind, { magic: { ...session.settings.kinds[kind]?.magic, [name]: lowest } }),

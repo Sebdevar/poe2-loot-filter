@@ -11,7 +11,7 @@ import { buildGrid, focusKind, showGrid } from "./grid.js";
 import { drawDrops } from "./ground.js";
 import { buildItems, showItem } from "./items.js";
 import { buildNotice, showNotice } from "./notice.js";
-import { buildPanel, showChanged, showColorWarnings, showImproved, showKinds, showLevel, showSaved, showSettings } from "./panel.js";
+import { buildPanel, showChanged, showColorWarnings, showImproved, showKinds, showLevel, showSaved, showSettings, showStep } from "./panel.js";
 import { firstFilter, startSession } from "./session.js";
 import { BUILD, CHECK, createSide, onDrop, onItem, onLook } from "./side.js";
 import { loadSounds } from "./sound.js";
@@ -55,6 +55,7 @@ async function start(ask) {
     showSettings(panel, options, settings);
     showColorWarnings(panel, preview.warnings);
     showLevel(panel, level, preview);
+    showStep(panel, options.steps, preview.step);
     showKinds(panel, preview.kinds);
     showImproved(panel, preview.improved);
     showChanged(panel, preview.changed);

@@ -165,3 +165,33 @@ func TestStepsMissNothing(t *testing.T) {
 		}
 	}
 }
+
+// A step is a choice in Basic, so the page must not send the player to another level for it.
+func TestStepsBelongToBasic(t *testing.T) {
+	m, _ := open(t)
+	for _, step := range starter.Steps {
+		s, err := ready(m).WithStep(step.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := preview(t, m, s); got.Beyond != "" || got.Step != step.ID {
+			t.Errorf("%s: beyond %q, step %q", step.ID, got.Beyond, got.Step)
+		}
+	}
+	mixed, err := ready(m).WithStep("strict")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mixed, err = mixed.Choose([]string{"Charms"}, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := preview(t, m, mixed); got.Step != "" || got.Beyond != "" {
+		t.Errorf("without charms: beyond %q, step %q", got.Beyond, got.Step)
+	}
+	if mixed, err = mixed.Choose([]string{"Rings"}, []string{starter.Magic}, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := preview(t, m, mixed); got.Step != "" || got.Beyond == "" {
+		t.Errorf("own mix: beyond %q, step %q", got.Beyond, got.Step)
+	}
+}

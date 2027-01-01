@@ -39,6 +39,7 @@ type Options struct {
 	Rarities   []Rarity            `json:"rarities"`
 	Kinds      []starter.Kind      `json:"kinds"`
 	Levels     starter.Range       `json:"levels"` // for areas and items
+	Steps      []starter.Step      `json:"steps"`  // how much to hide
 	Accents    []theme.Accent      `json:"accents"`
 	Text       []theme.TextKind    `json:"text"`
 	Start      starter.Settings    `json:"start"`
@@ -93,6 +94,7 @@ type Preview struct {
 	Looks      map[string]Look   `json:"looks"`
 	Warnings   theme.Warnings    `json:"warnings"`
 	Summary    string            `json:"summary"`
+	Step       string            `json:"step"` // how much it hides, or empty for the player's own mix
 	Improved   Improved          `json:"improved"`
 	Treatments map[string]string `json:"treatments"` // of single items, unless there is nothing special
 	Changed    []string          `json:"changed"`    // the items that the player treats differently
@@ -135,6 +137,12 @@ type ChooseRequest struct {
 	Show     bool             `json:"show"`
 }
 
+// StepRequest hides as much as one of the steps.
+type StepRequest struct {
+	Settings starter.Settings `json:"settings"`
+	Step     string           `json:"step"`
+}
+
 // Found is an item that matches a search.
 type Found struct {
 	Name  string `json:"name"`
@@ -164,7 +172,7 @@ var treatmentLabels = map[string]string{
 func (m Maker) Options() Options {
 	options := Options{
 		Characters: starter.Characters, Weapons: starter.Weapons, OffHands: starter.OffHands, Accents: theme.Accents, Text: theme.TextKinds, Usual: starter.UsualTreatments(),
-		Data: m.data.Version, Kinds: starter.Kinds, Levels: starter.Levels,
+		Data: m.data.Version, Kinds: starter.Kinds, Levels: starter.Levels, Steps: starter.Steps,
 		Start: starter.Settings{
 			Name: "my-filter", Gear: []string{}, Defences: []string{}, Hide: starter.HideWhiteAndOffBuild,
 			Icon: "Diamond", Theme: theme.Theme{Accent: theme.Accents[0].Color, Text: map[string]palette.Color{}},
@@ -206,6 +214,7 @@ func (m Maker) Preview(s starter.Settings) (Preview, error) {
 		return Preview{}, err
 	}
 	preview := Preview{Looks: looks(s), Warnings: s.Theme.Warnings(), Kinds: map[string]KindState{}, Beyond: beyond(s)}
+	preview.Step = s.Step()
 	preview.Summary, preview.Improved = summary(s, preview.Looks), improved(s)
 	for _, kind := range starter.Kinds {
 		preview.Kinds[kind.ID] = kindState(s, kind, preview.Looks)
@@ -305,6 +314,11 @@ const (
 
 // beyond is the simplest level of the page where the player can see everything they changed.
 func beyond(s starter.Settings) string {
+	if s.StepAndSwitches() { // both are choices in Basic
+		if usual, err := s.WithStep(starter.StepRelaxed); err == nil {
+			s = usual
+		}
+	}
 	needs := ""
 	if len(s.Theme.Text) > 0 || len(s.Changes) > 0 {
 		needs = levelAdvanced
@@ -342,11 +356,6 @@ func summary(s starter.Settings, looks map[string]Look) string {
 	}
 	slices.Sort(hidden)
 	hidden = append(s.Hidden(), hidden...)
-	for _, kind := range starter.Kinds {
-		if s.RuleFor(kind).HasLevels() {
-			hidden = append(hidden, "some "+strings.ToLower(kind.Label)+", by level")
-		}
-	}
 	if len(hidden) == 0 {
 		return "Hides nothing."
 	}
@@ -422,6 +431,8 @@ func (m Maker) call(name, input string) (any, error) {
 		return ask(input, m.Preview)
 	case "choose":
 		return ask(input, func(r ChooseRequest) (starter.Settings, error) { return r.Settings.Choose(r.Kinds, r.Rarities, r.Show) })
+	case "step":
+		return ask(input, func(r StepRequest) (starter.Settings, error) { return r.Settings.WithStep(r.Step) })
 	case "download":
 		return ask(input, m.Download)
 	}

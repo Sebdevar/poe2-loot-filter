@@ -121,6 +121,7 @@ input[type=search] { width: 100%; padding: 7px 10px; background: var(--stone-up)
 .link { margin-top: 6px; padding: 4px 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
 .finish { padding: 14px 24px 18px; border-top: 1px solid var(--edge); }
 .finish p { margin: 0 0 10px; color: var(--dim); }
+.finish #summary { max-height: 7em; overflow: auto; } /* five lines: the choices need the room */
 .finish #result { color: var(--ink); }
 .finish #result:empty { display: none; }
 .steps { margin-bottom: 10px; }
