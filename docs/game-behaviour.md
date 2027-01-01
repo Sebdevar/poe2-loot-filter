@@ -21,7 +21,7 @@
 ## Files
 
 - Folder: `Documents\My Games\Path of Exile 2`. The extension must be `.filter`.
-- Choose it in the game under Options, Game, Item Filter. After changing the file, press reload there.
+- Choose it in the game under Options, Game, Guidance, Item Filter. After changing the file, press reload there: the round arrow next to the name.
 - Filters followed on the website land in the `OnlineFilters` subfolder.
 - Consoles can only use filters followed on the website.
 
@@ -29,7 +29,7 @@ Settings found on this computer (2026-12-30) that change what you see:
 
 | Setting | Value | Effect |
 |---|---|---|
-| `hide_all_filtered_ground_items` | `true` | Probably hides filtered items completely. Check before blaming the filter |
+| `hide_all_filtered_ground_items` | `true` | "Hide Filtered Ground Items" in the options. On: hidden items are not on the ground at all. Off: only their labels are gone, the items still lie there. According to several guides, not tested here |
 | `apply_item_filter_to_ritual` | `false` | Ritual rewards ignore the filter |
 
 ## Not verified yet

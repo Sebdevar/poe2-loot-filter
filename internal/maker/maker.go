@@ -32,19 +32,20 @@ type Choice struct {
 
 // Options is all that a player can choose, and the settings to begin with.
 type Options struct {
-	Weapons    []string          `json:"weapons"`
-	OffHands   []string          `json:"offHands"`
-	Defences   []Choice          `json:"defences"`
-	Rarities   []Rarity          `json:"rarities"`
-	Kinds      []starter.Kind    `json:"kinds"`
-	Levels     starter.Range     `json:"levels"` // for areas and items
-	Accents    []theme.Accent    `json:"accents"`
-	Text       []theme.TextKind  `json:"text"`
-	Start      starter.Settings  `json:"start"`
-	Editor     Editor            `json:"editor"`
-	Treatments []Choice          `json:"treatments"` // for a single item
-	Usual      map[string]string `json:"usual"`      // the default treatments, unless that is nothing special
-	Data       string            `json:"data"`       // version of the game data
+	Characters []starter.Character `json:"characters"`
+	Weapons    []string            `json:"weapons"`
+	OffHands   []string            `json:"offHands"`
+	Defences   []Choice            `json:"defences"`
+	Rarities   []Rarity            `json:"rarities"`
+	Kinds      []starter.Kind      `json:"kinds"`
+	Levels     starter.Range       `json:"levels"` // for areas and items
+	Accents    []theme.Accent      `json:"accents"`
+	Text       []theme.TextKind    `json:"text"`
+	Start      starter.Settings    `json:"start"`
+	Editor     Editor              `json:"editor"`
+	Treatments []Choice            `json:"treatments"` // for a single item
+	Usual      map[string]string   `json:"usual"`      // the default treatments, unless that is nothing special
+	Data       string              `json:"data"`       // version of the game data
 }
 
 // Rarity is one that items can have.
@@ -162,7 +163,7 @@ var treatmentLabels = map[string]string{
 // Options lists the choices.
 func (m Maker) Options() Options {
 	options := Options{
-		Weapons: starter.Weapons, OffHands: starter.OffHands, Accents: theme.Accents, Text: theme.TextKinds, Usual: starter.UsualTreatments(),
+		Characters: starter.Characters, Weapons: starter.Weapons, OffHands: starter.OffHands, Accents: theme.Accents, Text: theme.TextKinds, Usual: starter.UsualTreatments(),
 		Data: m.data.Version, Kinds: starter.Kinds, Levels: starter.Levels,
 		Start: starter.Settings{
 			Name: "my-filter", Gear: []string{}, Defences: []string{}, Hide: starter.HideWhiteAndOffBuild,

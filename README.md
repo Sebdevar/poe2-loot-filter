@@ -1,6 +1,6 @@
-# Path of Exile 2 loot filter
+# Path of Exile 2 item filters
 
-A workspace for writing Path of Exile 2 (PoE2) loot filters for my friends and me, with Claude Code skills to help.
+A workspace for writing item filters for Path of Exile 2 (PoE2), which most players call loot filters, for my friends and me, with Claude Code skills to help.
 The first one, `duelist`, was tuned in game. New ones start from the same design, with their own gear, defences and accent colour.
 
 Written in Go, using only the standard library. Needs Go 1.25 or newer.
@@ -27,7 +27,7 @@ go test ./...                                       # test the tooling
 
 The filter maker shows typical drops as they will look, and has three levels:
 
-- **Basic**: pick your weapons, armour and an accent colour, and turn rings, flasks, charms and the like on or off.
+- **Basic**: pick your class to fill in its usual gear, or your own weapons, armour and an accent colour, and turn rings, flasks, charms and the like on or off.
 - **Advanced**: choose which rarities show for each type of item, change text colours, and click any drop to change how it looks and sounds.
 - **Expert**: set area and item levels for each type, with a separate item level for the magic ones of each weapon, hide flasks you have outgrown, and treat single items differently.
 

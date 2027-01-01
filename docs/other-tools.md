@@ -18,7 +18,7 @@ Reading other tools to learn is fine. Copying their filter blocks, looks or soun
 
 ## Where this project should be better
 
-1. **A simple wish is one step.** Hiding normal rings is one click in the Advanced grid.
+1. **A simple wish is one step.** Hiding normal rings is one click in the Advanced grid, and picking a class fills in its usual gear, as on FilterBlade.
 2. **Nothing gets lost.** Every change can be undone, and work survives a reload.
 3. **Honest answers.** "Check a drop" names the rule for hidden drops too, and says what it had to assume.
 4. **The preview shows what the filter really does**, on both sides of a level limit.
@@ -28,7 +28,6 @@ Reading other tools to learn is fine. Copying their filter blocks, looks or soun
 
 | Idea | Seen at | Notes |
 |---|---|---|
-| Choosing a class picks usual weapons and armour | FilterBlade | Fewer choices for a new player. Needs facts about classes that `data/` does not have yet |
 | Saving straight into the game folder | PoE2 Filters | Only in Chrome and Edge. Would remove the hardest step for a new player |
 | Strictness: hide more as the character grows | FilterBlade, PoE2 Filters | See `docs/feasibility.md` |
 | Showing the filter text | AnnulFilter (beta) | For players who want to check or learn |

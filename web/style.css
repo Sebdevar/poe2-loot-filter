@@ -39,7 +39,10 @@ legend { padding: 0; margin-bottom: 7px; font-weight: 700; }
 }
 .scene { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .scene, .choices { scroll-padding: 16px; }
-header { padding: 20px 24px; }
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 20px 24px; }
+.begin { display: flex; flex-wrap: wrap; gap: 10px; }
+.begin .side { padding: 7px 13px; background: var(--stone); text-shadow: none; }
+.begin .side:hover { background: var(--stone-up); }
 header p { margin: 4px 0 0; }
 .loading { padding: 0 24px; }
 #drops { flex: 1; width: 100%; max-width: 940px; margin: 0 auto; padding: 8px 24px 30px; isolation: isolate; }
@@ -82,7 +85,7 @@ button.drop { border-radius: 0; }
 .chip input, .levels input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .chip { padding: 3px 10px; border: 1px solid var(--edge); border-radius: 3px; }
 .chip:hover { background: var(--stone-up); }
-.chip:has(:checked) { background: var(--fill); border-color: var(--line); }
+.chip:has(:checked), .chip[aria-pressed=true] { background: var(--fill); border-color: var(--line); }
 .check { display: flex; gap: 9px; align-items: baseline; padding: 3px 0; }
 .accents { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 6px 0; }
 .swatch { width: 36px; height: 36px; padding: 0; border: 2px solid #0006; border-radius: 50% 50% 50% 0; rotate: 135deg; }
@@ -101,7 +104,7 @@ fieldset:disabled { opacity: 1; }
 #editor h2 { margin-top: 12px; outline: none; }
 #editor > .link:last-child { margin-top: 20px; }
 .check small { color: var(--dim); font-size: 15px; }
-.item-chip { background: none; }
+button.chip { background: none; }
 #groupItems { margin-top: 22px; }
 .changed-items p { flex-basis: 100%; margin: 6px 0 0; }
 textarea { width: 100%; padding: 7px 10px; background: var(--stone-up); border: 1px solid var(--edge); border-radius: 3px; resize: vertical; font: inherit; line-height: 1.3; }
@@ -173,7 +176,6 @@ input[type=number] { width: 100%; padding: 4px 8px; background: var(--stone-up);
 .area { display: flex; gap: 12px; align-items: center; margin-top: 6px; }
 .area input { width: 76px; }
 .saved { margin: 20px 0 0; }
-.foot { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
 fieldset .side { margin: 0 6px 8px 0; }
 
 /* Wide screens have room for all the choices at once. */
@@ -185,7 +187,7 @@ fieldset .side { margin: 0 6px 8px 0; }
   .controls fieldset { break-inside: avoid; margin: 0 0 22px; } /* a top margin would vanish in the second column */
   .controls > .warnings { margin-bottom: 18px; }
   .levels { max-width: 480px; }
-  .callout { margin-bottom: 22px; }
+  .callout, #characters { margin-bottom: 22px; }
   .finish { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 36px; align-items: center; }
   .finish .steps, .finish #summary, .finish #result { grid-column: 1 / -1; margin: 0; }
   .name { margin: 0; }

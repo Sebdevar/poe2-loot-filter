@@ -4,8 +4,8 @@
 <!-- The browser refuses to contact any other site for this page. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loot filter maker for Path of Exile 2</title>
-<meta name="description" content="Make your own Path of Exile 2 loot filter: pick your build and colours, see your drops, download the file.">
+<title>Item filter maker for Path of Exile 2</title>
+<meta name="description" content="Make your own item filter (loot filter) for Path of Exile 2: pick your build and colours, see your drops, download the file.">
 <link rel="icon" href="data:,">
 <!-- The build names the files folder after its contents, so a new page never runs with old files. -->
 <link rel="stylesheet" href="files/fonts/fonts.css">
@@ -15,8 +15,14 @@
 <main class="ground" id="ground">
   <div class="scene">
     <header>
-      <h1>Loot filter maker</h1>
-      <p>This is how your drops will look. Click one to change it.</p>
+      <div>
+        <h1>Item filter maker</h1>
+        <p>This is how your drops will look. Click one to change it.</p>
+      </div>
+      <div class="begin">
+        <button type="button" class="side" id="openFile">Open a filter you made here</button>
+        <button type="button" class="side" id="startOver">Start over</button>
+      </div>
     </header>
     <div class="notice" id="kept" role="status" hidden>
       <span></span>
@@ -92,12 +98,15 @@
       <label><input type="radio" name="level" value="advanced">Advanced</label>
       <label><input type="radio" name="level" value="expert">Expert</label>
     </div>
-    <p class="note" data-level="basic">Pick what you use. The rest is decided for you.</p>
+    <p class="note" data-level="basic">Pick your class or what you use. The rest is decided for you.</p>
     <p class="note" data-level="advanced">Choose which rarities you want to see, for each type of item.</p>
     <p class="note" data-level="expert">Click a type to set its levels and looks, or change a single item.</p>
     <p id="toBasic" data-level="advanced expert"><span></span> <button type="button" class="link to-level" value="basic">Go to Basic</button></p>
     <p class="callout" id="carried" hidden><span></span> <button type="button" class="link to-level">See them</button></p>
 
+    <fieldset class="chips" id="characters" data-level="basic"><legend>Your class</legend>
+      <p class="note">Fills in the usual weapons and armour, in place of what you picked. Change them below.</p>
+    </fieldset>
     <div class="controls" data-level="basic">
       <fieldset class="chips" id="weapons"><legend>Weapons</legend></fieldset>
       <fieldset class="chips" id="offHands"><legend>Off-hands</legend></fieldset>
@@ -132,10 +141,6 @@
     </fieldset>
 
     <p class="note saved" role="status"></p>
-    <p class="foot">
-      <button type="button" class="link" id="openFile">Open a filter you made here</button>
-      <button type="button" class="link" id="startOver">Start over</button>
-    </p>
     <input type="file" id="filterFile" accept=".filter" hidden>
     <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="files/LICENSE-repoe.txt">license</a>). Fonts: Alegreya (<a href="files/fonts/OFL.txt">license</a>). The game's font and light differ a little from this page.</p>
   </form>
@@ -146,8 +151,8 @@
         <p>The first time:</p>
         <ol>
           <li>Move the downloaded file to <b>Documents\My Games\Path of Exile 2</b> (inside OneDrive, if that holds your Documents).</li>
-          <li>In the game, open Options, Game, Item Filter.</li>
-          <li>Press reload and choose your filter.</li>
+          <li>In the game, open Options, Game, and find Item Filter under Guidance.</li>
+          <li>Press reload, the round arrow next to it, and choose your filter.</li>
         </ol>
         <p>After you change it here:</p>
         <ol>

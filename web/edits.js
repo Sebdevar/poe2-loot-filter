@@ -19,6 +19,7 @@ export function createEdits(session, ask) {
 
   return {
     rename: (name) => session.change({ name }, "name"),
+    setBuild: ({ gear, defences }) => session.change({ gear, defences }),
     toggleGear: (name) => session.change({ gear: toggle(session.settings.gear, name) }),
     toggleDefence: (id) => session.change({ defences: toggle(session.settings.defences, id) }),
     setAccent: (accent, gesture) => changeTheme({ accent }, gesture),

@@ -1,4 +1,5 @@
 // Builds the controls and reads them. It knows nothing about filters.
+import { same } from "./values.js";
 import { element, showButtons, showItemChips, showWarnings, write } from "./dom.js";
 
 function chip(name, value, label) {
@@ -8,11 +9,13 @@ function chip(name, value, label) {
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 /**
- * Fills the panel with the choices. Actions: toggleGear, toggleDefence, showKind, setLevel,
+ * Fills the panel with the choices. Actions: setBuild, toggleGear, toggleDefence, showKind, setLevel,
  * setAccent, setText, resetText, openLook, openItem. Colours that the player drags come with a gesture.
  */
 export function buildPanel(panel, options, actions) {
   const find = (selector) => panel.querySelector(selector);
+  find("#characters").append(...options.characters.map(({ name }) =>
+    element("button", { type: "button", className: "chip", name: "character", value: name }, name)));
   find("#weapons").append(...options.weapons.map((name) => chip("gear", name, name)));
   find("#offHands").append(...options.offHands.map((name) => chip("gear", name, name)));
   find("#defences").append(...options.defences.map(({ id, label }) => chip("defence", id, label)));
@@ -37,6 +40,7 @@ export function buildPanel(panel, options, actions) {
   });
   panel.addEventListener("click", ({ target }) => {
     if (target.matches(".to-level")) actions.setLevel(target.value);
+    else if (target.name === "character") actions.setBuild(options.characters.find(({ name }) => name === target.value));
     else if (target.matches(".swatch")) actions.setAccent(target.value);
     else if (target.id === "resetText") actions.resetText();
     else if (target.matches("#improved .link")) actions.openLook(target.value);
@@ -47,6 +51,10 @@ export function buildPanel(panel, options, actions) {
 /** Makes the controls show the settings. */
 export function showSettings(panel, options, settings) {
   const { gear, defences, theme } = settings;
+  for (const button of panel.querySelectorAll("[name=character]")) {
+    const usual = options.characters.find(({ name }) => name === button.value);
+    button.ariaPressed = String(same([gear, defences], [usual.gear, usual.defences]));
+  }
   for (const box of panel.querySelectorAll("[name=gear]")) box.checked = gear.includes(box.value);
   for (const box of panel.querySelectorAll("[name=defence]")) {
     box.checked = defences.includes(box.value);
