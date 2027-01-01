@@ -23,7 +23,7 @@ go test ./...                                       # test the tooling
 
 ## The web page
 
-**https://sebdevar.github.io/poe2-loot-filter/** (for computers, not phones)
+**https://poe2itemfilter.com/** (for computers, not phones)
 
 The filter maker shows typical drops as they will look, and has three levels:
 
@@ -33,7 +33,7 @@ The filter maker shows typical drops as they will look, and has three levels:
 
 On every level, paste an item copied in the game to see which rule decides about it, and undo or redo any change (Ctrl+Z, Ctrl+Y) until you close the page. **How to use it in the game** says where the file goes and how to update it. In Chrome and Edge, **Save to game** puts it there: you choose the folder once, and the page asks before it replaces a file that it did not save last. Changes from a higher level keep counting in a lower one, and the page says so.
 
-`site` builds it in `dist/site/`. Every push to `main` runs the checks and, if they pass, publishes it to GitHub Pages. It runs the same Go code as the command line, compiled to WebAssembly, so both give the same filter. Nothing a player chooses leaves their browser: the page may not contact any other site. The page remembers your settings in your browser. A downloaded filter also carries them in its last line, so the page can open it again to change it. **Copy link** gives a link that contains them; opening one never overwrites your own filter without a way back.
+`site` builds it in `dist/site/`. Every push to `main` runs the checks and, if they pass, publishes it to GitHub Pages. What needs a fixed address, such as the sitemap and the picture for shared links, is in `web/root/`. It runs the same Go code as the command line, compiled to WebAssembly, so both give the same filter. Nothing a player chooses leaves their browser: the page may not contact any other site. The page remembers your settings in your browser. A downloaded filter also carries them in its last line, so the page can open it again to change it. **Copy link** gives a link that contains them; opening one never overwrites your own filter without a way back.
 
 ## Skills
 

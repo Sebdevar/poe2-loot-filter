@@ -4,9 +4,21 @@
 <!-- The browser refuses to contact any other site for this page. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Item filter maker for Path of Exile 2</title>
-<meta name="description" content="Make your own item filter (loot filter) for Path of Exile 2: pick your build and colours, see your drops, download the file.">
-<link rel="icon" href="data:,">
+<title>Path of Exile 2 item filter maker (PoE2 loot filter)</title>
+<meta name="description" content="Free item filter (loot filter) maker for Path of Exile 2. Pick your class, colours and how much to hide, see how your drops will look, and download your own filter.">
+<!-- For search engines, and for the card that chats show with a link. -->
+<link rel="canonical" href="https://poe2itemfilter.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PoE2 Item Filter">
+<meta property="og:url" content="https://poe2itemfilter.com/">
+<meta property="og:title" content="Make your own Path of Exile 2 item filter">
+<meta property="og:description" content="Pick your class, colours and how much to hide, see how your drops will look, and download your own filter. Free, no account.">
+<meta property="og:image" content="https://poe2itemfilter.com/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Labels of dropped items, as a filter made here shows them">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <!-- The build names the files folder after its contents, so a new page never runs with old files. -->
 <link rel="stylesheet" href="files/fonts/fonts.css">
 <link rel="stylesheet" href="files/style.css">
@@ -16,7 +28,7 @@
   <div class="scene">
     <header>
       <div>
-        <h1>Item filter maker</h1>
+        <h1>Path of Exile 2 item filter maker</h1>
         <p>This is how your drops will look. Click one to change it.</p>
       </div>
       <div class="begin">
@@ -30,6 +42,12 @@
       <button type="button" class="link" id="forgetKept">Keep this one</button>
     </div>
     <div id="drops" aria-live="off"><p class="loading">Loading the game's items...</p></div>
+    <noscript><p>This page needs JavaScript to make your filter.</p></noscript>
+    <section class="intro" aria-labelledby="introTitle">
+      <h2 id="introTitle">What is this?</h2>
+      <p>An item filter, or loot filter, decides which drops you see in Path of Exile 2, and how their labels look and sound. Here you make your own: pick your class, choose how much to hide, and change any colour, size or sound. Then download the file and choose it in the game's options.</p>
+      <p>It is free and needs no account. Your choices stay in your browser.</p>
+    </section>
   </div>
   <div class="views">
     <fieldset class="chips"><legend>View</legend>

@@ -10,6 +10,9 @@ import (
 	"testing"
 )
 
+// address is where players find the page. Search engines and chats need it written out.
+const address = "https://poe2itemfilter.com/"
+
 func TestBuildAndServe(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "site")
 	if err := Build("../..", out); err != nil {
@@ -21,7 +24,7 @@ func TestBuildAndServe(t *testing.T) {
 	}
 	folder := regexp.MustCompile(`files-[0-9a-f]{12}/`).FindString(string(page))
 	for _, reference := range regexp.MustCompile(`(?:src|href)="([^"]*)"`).FindAllStringSubmatch(string(page), -1) {
-		if target := reference[1]; target != "data:," && (folder == "" || !strings.HasPrefix(target, folder)) {
+		if target := reference[1]; target != address && target != "icon.svg" && (folder == "" || !strings.HasPrefix(target, folder)) {
 			t.Errorf("%s: browsers could mix it with files from another build", target)
 		}
 	}
@@ -38,6 +41,36 @@ func TestBuildAndServe(t *testing.T) {
 		if got := answer.Header().Get("Content-Type"); answer.Code != http.StatusOK || !strings.HasPrefix(got, kind) {
 			t.Errorf("%s: got %d, %s, want %s", path, answer.Code, got, kind)
 		}
+	}
+	checkFixedFiles(t, out, string(page))
+}
+
+// checkFixedFiles makes sure that what the page and the files for search engines point to is there.
+func checkFixedFiles(t *testing.T, out, page string) {
+	t.Helper()
+	all := page
+	for _, name := range []string{"robots.txt", "sitemap.xml", "icon.svg"} {
+		raw, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		all += string(raw)
+	}
+	pointers := regexp.MustCompile(regexp.QuoteMeta(address)+"[a-z.]*").FindAllString(all, -1)
+	if len(pointers) < 5 {
+		t.Errorf("only %d addresses: %q", len(pointers), pointers)
+	}
+	for _, pointer := range pointers {
+		name := strings.TrimPrefix(pointer, address)
+		if name == "" {
+			name = "index.html"
+		}
+		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
+			t.Errorf("%s is not there", pointer)
+		}
+	}
+	if inside, _ := filepath.Glob(filepath.Join(out, "files-*", "root")); len(inside) > 0 {
+		t.Error("the files for fixed addresses are there twice")
 	}
 }
 

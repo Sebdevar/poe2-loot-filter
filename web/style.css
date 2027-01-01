@@ -45,6 +45,10 @@ header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; ju
 .begin .side:hover { background: var(--stone-up); }
 header p { margin: 4px 0 0; }
 .loading { padding: 0 24px; }
+.intro, noscript { padding: 8px 24px 24px; }
+.intro { max-width: 46em; }
+.intro h2 { margin: 0; font-size: 18px; }
+.intro p { margin: 6px 0 0; }
 #drops { flex: 1; width: 100%; max-width: 940px; margin: 0 auto; padding: 8px 24px 30px; isolation: isolate; }
 #drops.pile { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 26px 24px; }
 .group { display: grid; grid-template-columns: 130px 1fr; gap: 20px; padding: 20px 0 16px; border-top: 1px solid #fff3; }
@@ -212,7 +216,7 @@ fieldset .side { margin: 0 6px 8px 0; }
   body { display: block; height: auto; }
   .panel { border-left: 0; border-top: 3px solid var(--accent); }
   .drop { font-size: calc(var(--size) * .8); }
-  header, #drops, .choices, .views, .finish { padding-left: 16px; padding-right: 16px; }
+  header, #drops, .intro, .choices, .views, .finish { padding-left: 16px; padding-right: 16px; }
 }
 .row .link, .note .link { margin: 0; }
 #improved .link { margin-left: 12px; }

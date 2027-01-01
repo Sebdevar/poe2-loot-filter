@@ -40,6 +40,13 @@ func Build(root, site string) error {
 	if err := os.Remove(filepath.Join(files, "index.html")); err != nil {
 		return err
 	}
+	// What others look for at a fixed address, such as the sitemap, cannot be in that folder.
+	if err := os.CopyFS(site, os.DirFS(filepath.Join(files, "root"))); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(filepath.Join(files, "root")); err != nil {
+		return err
+	}
 	if err := os.Rename(files, files+"-"+version); err != nil {
 		return err
 	}
