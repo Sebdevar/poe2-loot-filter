@@ -2,8 +2,11 @@
 package site
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -15,10 +18,52 @@ import (
 )
 
 // Build puts everything a static web host needs in out. It starts from an empty folder.
-func Build(root, out string) error {
-	if err := os.RemoveAll(out); err != nil {
+//
+// Browsers keep files for a while, each on its own. So everything except index.html goes into a
+// folder named after the contents: after an update, a page can only load the files it was built with.
+func Build(root, site string) error {
+	if err := os.RemoveAll(site); err != nil {
 		return err
 	}
+	files := filepath.Join(site, "files")
+	if err := addFiles(root, files); err != nil {
+		return err
+	}
+	index, err := os.ReadFile(filepath.Join(files, "index.html"))
+	if err != nil {
+		return err
+	}
+	version, err := fingerprint(files)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(files, "index.html")); err != nil {
+		return err
+	}
+	if err := os.Rename(files, files+"-"+version); err != nil {
+		return err
+	}
+	page := strings.ReplaceAll(string(index), `="files/`, `="files-`+version+`/`)
+	return os.WriteFile(filepath.Join(site, "index.html"), []byte(page), 0o644)
+}
+
+// fingerprint is different whenever any file in the folder is.
+func fingerprint(dir string) (string, error) {
+	sum := sha256.New()
+	err := fs.WalkDir(os.DirFS(dir), ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, path))
+		fmt.Fprintf(sum, "%s %d\n", path, len(raw))
+		sum.Write(raw)
+		return err
+	})
+	return hex.EncodeToString(sum.Sum(nil))[:12], err
+}
+
+// addFiles puts the page, the engine and the licenses in out.
+func addFiles(root, out string) error {
 	if err := os.CopyFS(out, os.DirFS(filepath.Join(root, "web"))); err != nil {
 		return err
 	}

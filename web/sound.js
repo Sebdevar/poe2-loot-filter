@@ -4,7 +4,7 @@ const RECORDED_AT = 100; // the volume that the files stand for
 
 /** Finds out which sounds there are. play(id, volume) does nothing for the others. */
 export async function loadSounds() {
-  const answer = await fetch("sounds.json").catch(() => null);
+  const answer = await fetch(new URL("sounds.json", import.meta.url)).catch(() => null);
   const playable = answer?.ok ? await answer.json() : [];
   const loaded = new Map();
   let speakers; // made at the first sound, because browsers want a click before that
@@ -12,7 +12,7 @@ export async function loadSounds() {
   let latest = 0;
 
   async function load(id) {
-    const file = await fetch(`sounds/${id}.mp3`);
+    const file = await fetch(new URL(`sounds/${id}.mp3`, import.meta.url));
     return speakers.decodeAudioData(await file.arrayBuffer());
   }
 

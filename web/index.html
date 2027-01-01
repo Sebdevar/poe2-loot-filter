@@ -7,8 +7,9 @@
 <title>Loot filter maker for Path of Exile 2</title>
 <meta name="description" content="Make your own Path of Exile 2 loot filter: pick your build and colours, see your drops, download the file.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="style.css">
+<!-- The build names the files folder after its contents, so a new page never runs with old files. -->
+<link rel="stylesheet" href="files/fonts/fonts.css">
+<link rel="stylesheet" href="files/style.css">
 
 <main class="ground" id="ground">
   <header>
@@ -120,7 +121,7 @@
       <button type="button" class="link" id="startOver">Start over</button>
     </p>
     <input type="file" id="filterFile" accept=".filter" hidden>
-    <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="LICENSE-repoe.txt">license</a>). Fonts: Alegreya (<a href="fonts/OFL.txt">license</a>). The game's font and light differ a little from this page.</p>
+    <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="files/LICENSE-repoe.txt">license</a>). Fonts: Alegreya (<a href="files/fonts/OFL.txt">license</a>). The game's font and light differ a little from this page.</p>
   </form>
   <form class="finish" id="finish">
     <p id="summary"></p>
@@ -133,6 +134,6 @@
   </form>
 </aside>
 
-<script src="wasm_exec.js"></script>
-<script type="module" src="app.js"></script>
+<script src="files/wasm_exec.js"></script>
+<script type="module" src="files/app.js"></script>
 </html>
