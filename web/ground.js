@@ -11,15 +11,15 @@ const SCALE = 0.78;
 const PILE_OFFSETS = [[0, 0], [9, 9], [-7, -7], [4, 11], [-10, -4], [6, 5]];
 
 /** Draws one label. */
-export function label({ look: id, kind, rarity, name, caption, hidden, label: look }, selected) {
+export function label({ look: id, kind, rarity, item, name, caption, hidden, label: look }, selected) {
   const drop = element("button", {
-    type: "button", className: hidden ? "drop hidden" : "drop", textContent: name, title: caption, ariaPressed: String(id === selected),
+    type: "button", className: hidden ? "drop hidden" : "drop", textContent: name, title: hidden ? `${caption}, hidden` : caption, ariaPressed: String(id === selected),
     style: {
       "--size": `${Math.round(look.size * SCALE)}px`,
       color: look.text, background: look.background, "border-color": look.border,
     },
   });
-  Object.assign(drop.dataset, { look: id, kind, rarity });
+  Object.assign(drop.dataset, { look: id, kind, rarity, item });
   if (look.beam && !hidden) drop.append(element("i", { style: { "--beam": BEAMS[look.beam] ?? "#fff" } }));
   return drop;
 }

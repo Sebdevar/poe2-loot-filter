@@ -2,6 +2,7 @@ package gamedata
 
 import (
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -35,6 +36,26 @@ func TestClassesInTheSnapshot(t *testing.T) {
 		item, ok := data.Items[name]
 		if !ok || item.Classes[0] != want {
 			t.Errorf("%s: got %v, want %s first", name, item.Classes, want)
+		}
+	}
+}
+
+func TestFindStartsWithTheClosestName(t *testing.T) {
+	data := &Data{
+		ItemNames: []string{"Auric Gold", "Gold", "Gold Amulet", "Gold Ring", "Iron Ring"},
+		Items: map[string]Item{
+			"Auric Gold": {Classes: []string{"Currency"}}, "Gold": {Classes: []string{"Currency"}},
+			"Gold Amulet": {Classes: []string{"Amulets"}}, "Gold Ring": {Classes: []string{"Rings"}}, "Iron Ring": {Classes: []string{"Rings"}},
+		},
+	}
+	for text, want := range map[string][]string{
+		"GOLD":     {"Gold", "Gold Amulet", "Gold Ring", "Auric Gold"},
+		"iron":     {"Iron Ring"},
+		"currency": {"Auric Gold", "Gold"},
+		"mud":      nil,
+	} {
+		if got := data.Find(text); !slices.Equal(got, want) {
+			t.Errorf("%q: got %q, want %q", text, got, want)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package maker
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ type Checked struct {
 	Drop  Drop   `json:"drop"`
 	Rule  string `json:"rule"`  // the rule that decided, in words
 	Facts string `json:"facts"` // what was read from the item, so the player can spot a mistake
+	Note  string `json:"note"`  // what the answer takes for granted, if that matters
 	Item  string `json:"item"`  // the base type, for treating it differently; empty if a rule cannot name it
 }
 
@@ -48,6 +50,10 @@ func (m Maker) Check(request CheckRequest) (Checked, error) {
 	if at < 0 {
 		return Checked{}, fmt.Errorf("no rule decides about %s", item.Name)
 	}
+	note, err := m.note(request.Settings, file, item.Properties)
+	if err != nil {
+		return Checked{}, err
+	}
 	base := item.Properties["BaseType"]
 	class := m.data.Items[base].Classes[0]
 	rarity := item.Properties["Rarity"]
@@ -57,12 +63,56 @@ func (m Maker) Check(request CheckRequest) (Checked, error) {
 			Look: editable(id, kind, rarity), Kind: kind, Rarity: rarity, Name: item.Name, Caption: class,
 			Hidden: got.Result() == "Hide", Label: look.Of(got.Styles, item.Properties["Rarity"], class),
 		},
-		Rule: capital(decider.Comment), Facts: facts(item.Properties, class),
+		Rule: capital(decider.Comment), Facts: facts(item.Properties, class), Note: note,
 	}
 	if _, removed := m.data.Removed[base]; !removed && starter.ValidItemName(base) {
 		checked.Item = base
 	}
 	return checked, nil
+}
+
+// note says which levels the answer takes for granted, if another level could change it.
+func (m Maker) note(s starter.Settings, file filter.File, item filter.Item) (string, error) {
+	kind, _ := s.KindOf(m.data.Items[item["BaseType"]])
+	steps := s.RuleFor(kind).Steps()
+	type assumption struct{ property, words string }
+	assumptions := []assumption{{"AreaLevel", fmt.Sprintf("This answer is for an area of level %s.", item["AreaLevel"])}}
+	if item["ItemLevel"] == "" {
+		assumptions = append(assumptions, assumption{"ItemLevel", "The text does not say the item level, so this answer may be wrong."})
+	}
+	var said []string
+	for _, assumed := range assumptions {
+		matters, err := m.matters(file, item, assumed.property, steps)
+		if err != nil {
+			return "", err
+		}
+		if matters {
+			said = append(said, assumed.words)
+		}
+	}
+	return strings.Join(said, " "), nil
+}
+
+// matters asks the filter itself whether another level would let another rule decide. The player's rule
+// for the kind cannot tell: levels never hide a unique, and a single item's own rule comes first.
+func (m Maker) matters(file filter.File, item filter.Item, property string, steps []int) (bool, error) {
+	usual, err := file.Explain(item, m.data)
+	if err != nil {
+		return false, err
+	}
+	decider, _ := usual.Decider()
+	placed := maps.Clone(item)
+	for _, level := range steps {
+		placed[property] = strconv.Itoa(level)
+		got, err := file.Explain(placed, m.data)
+		if err != nil {
+			return false, err
+		}
+		if other, _ := got.Decider(); other.Line != decider.Line {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func facts(item filter.Item, class string) string {

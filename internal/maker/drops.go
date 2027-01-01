@@ -20,7 +20,11 @@ type span struct {
 // once for each range of levels, so the player sees both when it shows and when it is hidden.
 func (m Maker) drops(s starter.Settings, file filter.File, sample starter.Sample) ([]Drop, error) {
 	base := sample.Item["BaseType"]
-	kind, _ := s.KindOf(m.data.Items[base])
+	kind, ofKind := s.KindOf(m.data.Items[base])
+	item := ""
+	if !ofKind {
+		item = base
+	}
 	rule := s.RuleFor(kind)
 	spans, err := m.spans(file, sample.Item, rule.Steps())
 	if err != nil {
@@ -38,7 +42,7 @@ func (m Maker) drops(s starter.Settings, file filter.File, sample starter.Sample
 		}
 		drops = append(drops, Drop{
 			Look: editable(sample.Look, sample.Kind, rarity), Kind: sample.Kind, Rarity: rarity,
-			Name: name, Group: sample.Group, Caption: caption, Hidden: span.hidden(),
+			Name: name, Item: item, Group: sample.Group, Caption: caption, Hidden: span.hidden(),
 			Label: look.Of(span.got.Styles, rarity, m.data.Items[base].Classes[0]),
 		})
 	}

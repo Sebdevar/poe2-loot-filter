@@ -25,7 +25,8 @@ const (
 )
 
 // Samples has at least one drop for every look the filter can give, and for every rarity of every
-// kind. Uniques that are not gear have one example for all.
+// kind. Uniques that are not gear have one example for all. Items that the player treats
+// differently are all there, with the look they have now.
 func Samples(s Settings, data *gamedata.Data) []Sample {
 	usual := usualItems{s, data}
 	var samples []Sample
@@ -41,6 +42,15 @@ func Samples(s Settings, data *gamedata.Data) []Sample {
 	}
 	plain := func(group, look, caption, base string, properties ...string) {
 		add(Sample{Look: look, Group: group, Caption: caption}, base, properties...)
+	}
+	// withLook shows the usual example of a look, then every item that the player gave it.
+	withLook := func(group, look, caption, usual string) {
+		plain(group, look, caption, usual)
+		for _, name := range s.ChangedItems() {
+			if name != usual && s.lookOf(name, "") == look {
+				plain(group, look, caption, name)
+			}
+		}
 	}
 	ofKind := func(kind, look, caption, base, rarity string) {
 		k, _ := kindByID(kind)
@@ -96,9 +106,9 @@ func Samples(s Settings, data *gamedata.Data) []Sample {
 		}
 	}
 	groups := s.GroupItems()
-	plain(groupCurrency, LookJackpot, "Jackpot", prefer("Divine Orb", groups[LookJackpot]))
-	plain(groupCurrency, LookValuable, "Valuable", prefer("Chaos Orb", groups[LookValuable]))
-	plain(groupCurrency, LookCrafting, "For crafting", prefer("Exalted Orb", groups[LookCrafting]))
+	withLook(groupCurrency, LookJackpot, "Jackpot", prefer("Divine Orb", groups[LookJackpot]))
+	withLook(groupCurrency, LookValuable, "Valuable", prefer("Chaos Orb", groups[LookValuable]))
+	withLook(groupCurrency, LookCrafting, "For crafting", prefer("Exalted Orb", groups[LookCrafting]))
 
 	for _, kind := range Kinds {
 		if kind.Gear {
@@ -130,7 +140,10 @@ func Samples(s Settings, data *gamedata.Data) []Sample {
 		white, whiteKind = other, KindOtherGear
 	}
 	plain(groupMore, LookWhiteUseful, "White, with sockets or quality", white, "Rarity", Normal, "Quality", "5")
-	plain(groupMore, LookOther, "Everything else", usual.like("Scroll of Wisdom", "Gold", "Adept Rune"))
+	withLook(groupMore, LookOther, "Everything else", usual.like("Scroll of Wisdom", "Adept Rune"))
+	if gold := "Gold"; s.lookOf(gold, "") == "" { // players look for it
+		plain(groupMore, LookOther, "Everything else", gold)
+	}
 	if whiteKind != KindOtherGear {
 		ofKind(whiteKind, LookPlainWhite, "White gear for your build", white, Normal)
 	}

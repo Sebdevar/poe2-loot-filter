@@ -140,16 +140,3 @@ func Expectations(s Settings, data *gamedata.Data) []expect.Case {
 	}
 	return cases
 }
-
-// showsImproved reports whether the player sees white or magic gear that has sockets or quality.
-// Hiding a rarity does not hide these: they can be scrapped or improved.
-func (s Settings) showsImproved(k Kind, rarity string) bool {
-	_, chosen := s.Kinds[k.ID].Show[rarity]
-	switch {
-	case rarity == Normal:
-		return !s.hides(LookWhiteUseful)
-	case k.ID == KindOtherGear || chosen && !s.Shows(k, rarity) && s.shownByDefault(k, rarity):
-		return !s.hides(LookMagicUseful)
-	}
-	return s.Shows(k, rarity)
-}

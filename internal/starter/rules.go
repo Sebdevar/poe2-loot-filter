@@ -18,7 +18,7 @@ type section struct {
 // block is one Show or Hide rule. The first block that matches a drop decides.
 type block struct {
 	id      string // the look, one of the constants in looks.go
-	comment string
+	comment string // names the drops. A reason would be wrong once the player hides or moves them
 	hide    bool
 	when    []string // conditions, all of which must hold
 	style   style
@@ -153,7 +153,7 @@ func rares(s Settings) section {
 				sound: sound{12, 40}, icon: icon{2, t.GameColor(), s.Icon},
 			},
 		}, block{
-			id: LookRare, comment: "other rare gear: quiet, but easy to click",
+			id: LookRare, comment: "other rare gear",
 			when:  []string{allGear(), "Rarity Rare"},
 			style: style{size: 26, text: faint(t, theme.Rare)},
 		}),
@@ -170,18 +170,21 @@ func plainGear(s Settings) section {
 	blocks := append(forBuild(s, LookMagicBuild, "magic", "Magic", style{
 		size: 28, text: text(t, theme.Magic), border: shade(t, 150, 44, 50), background: black,
 	}),
-		block{id: LookMagicUseful, comment: "magic with sockets: scrap or improve", when: []string{allGear(), "Rarity Magic", "Sockets > 0"}, style: magic},
-		block{id: LookMagicUseful, comment: "magic with quality: scrap or improve", when: []string{allGear(), "Rarity Magic", "Quality > 0"}, style: magic},
-		block{id: LookWhiteUseful, comment: "sockets: scrap or improve", when: []string{allGear(), "Sockets > 0"}, style: white},
-		block{id: LookWhiteUseful, comment: "quality: scrap or improve", when: []string{allGear(), "Quality > 0"}, style: white},
+		block{id: LookMagicUseful, comment: "magic gear with sockets", when: []string{allGear(), "Rarity Magic", "Sockets > 0"}, style: magic},
+		block{id: LookMagicUseful, comment: "magic gear with quality", when: []string{allGear(), "Rarity Magic", "Quality > 0"}, style: magic},
+		block{id: LookWhiteUseful, comment: "white gear with sockets", when: []string{allGear(), "Sockets > 0"}, style: white},
+		block{id: LookWhiteUseful, comment: "white gear with quality", when: []string{allGear(), "Quality > 0"}, style: white},
 	)
 	plain := func(id, comment, rarity string, look style) block {
 		return block{id: id, comment: comment, hide: s.hides(id),
 			when: []string{allGear(), "Rarity " + rarity}, style: look}
 	}
 	return section{
-		file:  "40-plain-gear.filter",
-		notes: []string{"The items for the build come first, so quality or sockets never cost them the accent border."},
+		file: "40-plain-gear.filter",
+		notes: []string{
+			"The items for the build come first, so quality or sockets never cost them the accent border.",
+			"Sockets and quality have their own rules, because such gear can be scrapped or improved.",
+		},
 		blocks: append(blocks,
 			plain(LookPlainMagic, "plain magic gear for other builds", "Magic", style{size: 28, text: faint(t, theme.Magic), background: black}),
 			plain(LookPlainWhite, "plain white gear", "Normal", style{size: 28, text: text(t, theme.White)}),
@@ -195,7 +198,7 @@ func everythingElse(t theme.Theme) section {
 		when:  []string{"Rarity Magic"},
 		style: style{size: 28, text: faint(t, theme.Magic), background: &background{rgb(0, 0, 0), 185}},
 	}, {
-		id: LookOther, comment: "anything without a rule stays visible, only smaller",
+		id: LookOther, comment: "everything without its own rule",
 		style: style{size: 28},
 	}}}
 }

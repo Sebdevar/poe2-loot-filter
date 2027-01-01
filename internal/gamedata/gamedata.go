@@ -147,6 +147,7 @@ func readJSON(files fs.FS, name string, target any) error {
 }
 
 // Find lists the base types whose name or class contains the text, in any case.
+// The closest names come first: the text itself, then those that start with it.
 func (d *Data) Find(text string) []string {
 	text = strings.ToLower(text)
 	var found []string
@@ -156,5 +157,17 @@ func (d *Data) Find(text string) []string {
 			found = append(found, name)
 		}
 	}
+	slices.SortStableFunc(found, func(a, b string) int { return distance(a, text) - distance(b, text) })
 	return found
+}
+
+// distance is lower for names that are more likely meant by the text, which is in lower case.
+func distance(name, text string) int {
+	switch name = strings.ToLower(name); {
+	case name == text:
+		return 0
+	case strings.HasPrefix(name, text):
+		return 1
+	}
+	return 2
 }

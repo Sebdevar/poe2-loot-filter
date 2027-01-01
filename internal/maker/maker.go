@@ -32,18 +32,25 @@ type Choice struct {
 
 // Options is all that a player can choose, and the settings to begin with.
 type Options struct {
-	Weapons    []string         `json:"weapons"`
-	OffHands   []string         `json:"offHands"`
-	Defences   []Choice         `json:"defences"`
-	Rarities   []Choice         `json:"rarities"`
-	Kinds      []starter.Kind   `json:"kinds"`
-	Levels     starter.Range    `json:"levels"` // for areas and items
-	Accents    []theme.Accent   `json:"accents"`
-	Text       []theme.TextKind `json:"text"`
-	Start      starter.Settings `json:"start"`
-	Editor     Editor           `json:"editor"`
-	Treatments []Choice         `json:"treatments"` // for a single item
-	Data       string           `json:"data"`       // version of the game data
+	Weapons    []string          `json:"weapons"`
+	OffHands   []string          `json:"offHands"`
+	Defences   []Choice          `json:"defences"`
+	Rarities   []Rarity          `json:"rarities"`
+	Kinds      []starter.Kind    `json:"kinds"`
+	Levels     starter.Range     `json:"levels"` // for areas and items
+	Accents    []theme.Accent    `json:"accents"`
+	Text       []theme.TextKind  `json:"text"`
+	Start      starter.Settings  `json:"start"`
+	Editor     Editor            `json:"editor"`
+	Treatments []Choice          `json:"treatments"` // for a single item
+	Usual      map[string]string `json:"usual"`      // the default treatments, unless that is nothing special
+	Data       string            `json:"data"`       // version of the game data
+}
+
+// Rarity is one that items can have.
+type Rarity struct {
+	Choice
+	Levels bool `json:"levels"` // whether levels can hide it
 }
 
 // Editor is what can be changed about a single look.
@@ -72,6 +79,7 @@ type Drop struct {
 	Kind    string     `json:"kind"` // with the rarity, what decides whether it shows; empty if the look does
 	Rarity  string     `json:"rarity"`
 	Name    string     `json:"name"`
+	Item    string     `json:"item"` // the base type, if the drop stands for itself and not for a kind of item
 	Group   string     `json:"group"`
 	Caption string     `json:"caption"`
 	Hidden  bool       `json:"hidden"`
@@ -84,13 +92,21 @@ type Preview struct {
 	Looks      map[string]Look   `json:"looks"`
 	Warnings   theme.Warnings    `json:"warnings"`
 	Summary    string            `json:"summary"`
+	Improved   Improved          `json:"improved"`
 	Treatments map[string]string `json:"treatments"` // of single items, unless there is nothing special
 	Changed    []string          `json:"changed"`    // the items that the player treats differently
-	Missing    string            `json:"missing"`    // what to choose before downloading, if anything
+	Missing    string            `json:"missing"`    // what the build still needs, if anything
+	Problem    string            `json:"problem"`    // what stops the download, if anything
 
 	Kinds      map[string]KindState `json:"kinds"`
 	UsesLevels bool                 `json:"usesLevels"` // where an item drops matters
 	Beyond     string               `json:"beyond"`     // the simplest level of the page that shows all changes, or empty for Basic
+}
+
+// Improved is what the filter does with white and magic gear that has sockets or quality.
+type Improved struct {
+	Text  string   `json:"text"`
+	Looks []Choice `json:"looks"` // to edit
 }
 
 // KindState is what the filter does with one kind of item.
@@ -146,7 +162,7 @@ var treatmentLabels = map[string]string{
 // Options lists the choices.
 func (m Maker) Options() Options {
 	options := Options{
-		Weapons: starter.Weapons, OffHands: starter.OffHands, Accents: theme.Accents, Text: theme.TextKinds,
+		Weapons: starter.Weapons, OffHands: starter.OffHands, Accents: theme.Accents, Text: theme.TextKinds, Usual: starter.UsualTreatments(),
 		Data: m.data.Version, Kinds: starter.Kinds, Levels: starter.Levels,
 		Start: starter.Settings{
 			Name: "my-filter", Gear: []string{}, Defences: []string{}, Hide: starter.HideWhiteAndOffBuild,
@@ -177,7 +193,7 @@ func (m Maker) Options() Options {
 		options.Defences = append(options.Defences, Choice{id, capital(words)})
 	}
 	for _, id := range starter.Rarities {
-		options.Rarities = append(options.Rarities, Choice{id, starter.RarityNames[id]})
+		options.Rarities = append(options.Rarities, Rarity{Choice{id, starter.RarityNames[id]}, id != starter.Unique})
 	}
 	return options
 }
@@ -189,7 +205,7 @@ func (m Maker) Preview(s starter.Settings) (Preview, error) {
 		return Preview{}, err
 	}
 	preview := Preview{Looks: looks(s), Warnings: s.Theme.Warnings(), Kinds: map[string]KindState{}, Beyond: beyond(s)}
-	preview.Summary = summary(s, preview.Looks)
+	preview.Summary, preview.Improved = summary(s, preview.Looks), improved(s)
 	for _, kind := range starter.Kinds {
 		preview.Kinds[kind.ID] = kindState(s, kind, preview.Looks)
 		preview.UsesLevels = preview.UsesLevels || s.RuleFor(kind).HasLevels()
@@ -200,9 +216,7 @@ func (m Maker) Preview(s starter.Settings) (Preview, error) {
 			preview.Treatments[name] = s.Treatment(name)
 		}
 	}
-	if err := s.CheckComplete(); err != nil {
-		preview.Missing = capital(err.Error()) + "."
-	}
+	preview.Missing, preview.Problem = sentence(s.CheckBuild()), sentence(s.CheckComplete())
 	file := filter.Parse(text)
 	for _, sample := range starter.Samples(s, m.data) {
 		drops, err := m.drops(s, file, sample)
@@ -212,6 +226,14 @@ func (m Maker) Preview(s starter.Settings) (Preview, error) {
 		preview.Drops = append(preview.Drops, drops...)
 	}
 	return preview, nil
+}
+
+// sentence says an error to the player, or nothing if there is none.
+func sentence(err error) string {
+	if err == nil {
+		return ""
+	}
+	return capital(err.Error()) + "."
 }
 
 func looks(s starter.Settings) map[string]Look {
@@ -312,6 +334,9 @@ func summary(s starter.Settings, looks map[string]Look) string {
 		if !strings.HasPrefix(id, "item:") { // item names keep their capitals
 			title = strings.ToLower(title[:1]) + title[1:]
 		}
+		if s.HidesOnlySome(id) {
+			title = "most " + title
+		}
 		hidden = append(hidden, title)
 	}
 	slices.Sort(hidden)
@@ -325,6 +350,14 @@ func summary(s starter.Settings, looks map[string]Look) string {
 		return "Hides nothing."
 	}
 	return "Hides: " + strings.Join(hidden, "; ") + ". Shows everything else."
+}
+
+func improved(s starter.Settings) Improved {
+	said := Improved{Text: s.Improved()}
+	for _, id := range starter.ImprovedLooks {
+		said.Looks = append(said.Looks, Choice{id, starter.LookName(id)})
+	}
+	return said
 }
 
 const maxFound = 60

@@ -1,5 +1,5 @@
 // Builds the controls and reads them. It knows nothing about filters.
-import { element } from "./dom.js";
+import { element, showButtons, showItemChips, showWarnings, write } from "./dom.js";
 
 function chip(name, value, label) {
   return element("label", { className: "chip" }, element("input", { type: "checkbox", name, value }), label, element("span", { className: "goal" }));
@@ -7,8 +7,11 @@ function chip(name, value, label) {
 
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
-/** Fills the panel with the choices. */
-export function buildPanel(panel, options) {
+/**
+ * Fills the panel with the choices. Actions: toggleGear, toggleDefence, showKind, setLevel,
+ * setAccent, setText, resetText, openLook, openItem. Colours that the player drags come with a gesture.
+ */
+export function buildPanel(panel, options, actions) {
   const find = (selector) => panel.querySelector(selector);
   find("#weapons").append(...options.weapons.map((name) => chip("gear", name, name)));
   find("#offHands").append(...options.offHands.map((name) => chip("gear", name, name)));
@@ -23,6 +26,22 @@ export function buildPanel(panel, options) {
   find("#texts .texts").append(...options.text.map(({ id, label }) =>
     element("label", {}, element("input", { type: "color", name: "text", id: `text-${id}` }), label)));
   find("#data").textContent = options.data;
+
+  panel.addEventListener("input", ({ target }) => {
+    if (target.name === "gear") actions.toggleGear(target.value);
+    else if (target.name === "defence") actions.toggleDefence(target.value);
+    else if (target.name === "kind") actions.showKind(target.value, target.checked);
+    else if (target.name === "level") actions.setLevel(target.value);
+    else if (target.name === "text") actions.setText(target.id.replace("text-", ""), target.value, target.id);
+    else if (target.id === "accent") actions.setAccent(target.value, target.id);
+  });
+  panel.addEventListener("click", ({ target }) => {
+    if (target.matches(".to-level")) actions.setLevel(target.value);
+    else if (target.matches(".swatch")) actions.setAccent(target.value);
+    else if (target.id === "resetText") actions.resetText();
+    else if (target.matches("#improved .link")) actions.openLook(target.value);
+    else if (target.matches(".item-chip")) actions.openItem(target.value);
+  });
 }
 
 /** Makes the controls show the settings. */
@@ -35,19 +54,24 @@ export function showSettings(panel, options, settings) {
   }
   for (const swatch of panel.querySelectorAll(".swatch")) swatch.ariaPressed = String(swatch.value === theme.accent);
   panel.querySelector("#accent").value = theme.accent;
+  const known = options.accents.find(({ color }) => color === theme.accent);
+  write(panel.querySelector("#accentName"), known ? known.name : "your own");
   for (const { id, color } of options.text) panel.querySelector(`#text-${id}`).value = theme.text[id] ?? color;
 }
 
 const LEVELS = ["basic", "advanced", "expert"];
 
-/** Shows only the controls of one level, and says when a later one has changes too. */
-export function showLevel(panel, level, beyond) {
+/** Shows only the controls of one level, and says what the player has or needs in another one. */
+export function showLevel(panel, level, { beyond, missing }) {
   for (const radio of panel.querySelectorAll("[name=level]")) radio.checked = radio.value === level;
   for (const part of panel.querySelectorAll("[data-level]")) part.hidden = !part.dataset.level.split(" ").includes(level);
+  const toBasic = panel.querySelector("#toBasic");
+  toBasic.className = missing ? "callout" : "note";
+  write(toBasic.querySelector("span"), missing ? `${missing} You can do that in Basic.` : "Your build and accent colour are in Basic.");
   const carried = panel.querySelector("#carried");
   carried.hidden = LEVELS.indexOf(beyond) <= LEVELS.indexOf(level);
   if (carried.hidden) return;
-  carried.querySelector("span").textContent = `You also made changes in ${capital(beyond)}. They still count.`;
+  carried.querySelector("span").textContent = `This filter also has changes from ${capital(beyond)}. They still count.`;
   carried.querySelector("button").value = beyond;
 }
 
@@ -56,9 +80,25 @@ export function showKinds(panel, kinds) {
   for (const box of panel.querySelectorAll("[name=kind]")) box.checked = kinds[box.value].any;
 }
 
+/** Shows what the filter does with gear that has sockets or quality, and the looks of it. */
+export function showImproved(panel, { text, looks }) {
+  const note = panel.querySelector("#improved");
+  note.querySelector("span").textContent = text;
+  showButtons(note, looks.map(({ id, label }) => element("button", { type: "button", className: "link", value: id }, label)));
+}
+
+/** Says whether the browser remembers the filter. */
+export function showSaved(panel, saved) {
+  write(panel.querySelector(".saved"), saved
+    ? "Your choices are saved in this browser."
+    : "This browser does not save your choices. Download the filter to keep them.");
+}
+
+/** Shows the single items that the player treats differently. */
+export const showChanged = (panel, names) => showItemChips(panel.querySelector(".changed-items"), names);
+
 /** Shows what the engine says about the colours. */
-export function showWarnings(panel, warnings) {
-  for (const [id, messages] of [["accentWarnings", warnings.accent], ["textWarnings", warnings.text]]) {
-    panel.querySelector(`#${id}`).replaceChildren(...(messages ?? []).map((text) => element("p", {}, text)));
-  }
+export function showColorWarnings(panel, { accent, text }) {
+  showWarnings(panel.querySelector("#accentWarnings"), accent);
+  showWarnings(panel.querySelector("#textWarnings"), text);
 }

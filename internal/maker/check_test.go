@@ -82,3 +82,65 @@ func TestCheckThroughCall(t *testing.T) {
 		t.Errorf("got %q", message)
 	}
 }
+
+func TestCheckSaysWhatItAssumed(t *testing.T) {
+	m, _ := open(t)
+	const (
+		area    = "This answer is for an area of level 65."
+		missing = "The text does not say the item level, so this answer may be wrong."
+	)
+	ring := func(rarity, more string) string { return "Rarity: " + rarity + "\nIron Ring\n--------\n" + more }
+	for name, test := range map[string]struct {
+		rule starter.KindRule
+		text string
+		want string
+	}{
+		"no levels":              {starter.KindRule{}, ring("Normal", ""), ""},
+		"area level":             {starter.KindRule{From: 70}, ring("Normal", "Item Level: 60"), area},
+		"area level, unique":     {starter.KindRule{From: 70}, ring("Unique", "Item Level: 60"), ""},
+		"item level":             {starter.KindRule{ItemLevel: 75}, ring("Normal", "Item Level: 60"), ""},
+		"item level missing":     {starter.KindRule{ItemLevel: 75}, ring("Normal", ""), missing},
+		"both":                   {starter.KindRule{From: 20, ItemLevel: 75}, ring("Normal", ""), area + " " + missing},
+		"hidden by area already": {starter.KindRule{From: 70, ItemLevel: 75}, ring("Normal", ""), area},
+		"levels of another kind": {starter.KindRule{From: 70, ItemLevel: 75}, "Rarity: Normal\nCrimson Amulet", ""},
+	} {
+		s := ready(m)
+		s.Kinds["Rings"] = test.rule
+		got, err := m.Check(CheckRequest{s, test.text, 65})
+		if err != nil || got.Note != test.want {
+			t.Errorf("%s: got %q, %v", name, got.Note, err)
+		}
+	}
+	s := ready(m)
+	s.Kinds["Rings"], s.Items["Iron Ring"] = starter.KindRule{From: 70, ItemLevel: 75}, starter.TreatOwn
+	if got, err := m.Check(CheckRequest{s, ring("Normal", ""), 65}); err != nil || got.Note != "" {
+		t.Errorf("an item with its own rule: got %q, %v", got.Note, err)
+	}
+}
+
+// The rule in words must stay true when the player moves an item or hides a look.
+func TestCheckGivesNoFalseReason(t *testing.T) {
+	m, _ := open(t)
+	s, no := ready(m), false
+	s.Items["Exalted Orb"] = starter.LookJackpot
+	s.Items["Regal Orb"] = starter.LookValuable
+	s.Items["Gold"] = starter.LookCrafting
+	s.Changes[starter.LookMagicUseful] = starter.Change{Show: &no}
+	s.Changes[starter.LookWhiteUseful] = starter.Change{Show: &no}
+	s.Changes[starter.LookRare] = starter.Change{Show: &no}
+	for text, want := range map[string]string{
+		"Rarity: Currency\nExalted Orb":                                    "Jackpot currency",
+		"Rarity: Currency\nRegal Orb":                                      "Valuable currency",
+		"Rarity: Currency\nGold":                                           "Currency for crafting",
+		"Rarity: Currency\nScroll of Wisdom":                               "Everything without its own rule",
+		"Rarity: Magic\nVolatile Wand\n--------\nSockets: S":               "Magic gear with sockets",
+		"Rarity: Magic\nVolatile Wand\n--------\nQuality: +5%":             "Magic gear with quality",
+		"Rarity: Normal\nVolatile Wand\n--------\nSockets: S":              "White gear with sockets",
+		"Rarity: Normal\nSuperior Volatile Wand\n--------\nQuality: +5%":   "White gear with quality",
+		"Rarity: Rare\nTest Name\nVolatile Wand\n--------\nItem Level: 50": "Other rare gear",
+	} {
+		if got, err := m.Check(CheckRequest{s, text, 65}); err != nil || got.Rule != want {
+			t.Errorf("%q: got %q, %v", text, got.Rule, err)
+		}
+	}
+}

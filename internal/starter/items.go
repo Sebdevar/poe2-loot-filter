@@ -21,22 +21,22 @@ var Treatments = []string{LookJackpot, LookValuable, LookCrafting, TreatOwn, Tre
 
 // currencyGroup is a set of items that share a look because they are worth about the same.
 type currencyGroup struct {
-	look, comment string
-	items         []string
+	look  string
+	items []string
 }
 
 var currencyGroups = []currencyGroup{
-	{LookJackpot, "jackpot: worth over 100 Exalted Orbs", []string{
+	{LookJackpot, []string{
 		"Mirror of Kalandra", "Hinekora's Lock", "Perfect Chaos Orb", "Fracturing Orb", "Orb of Extraction",
 		"Perfect Exalted Orb", "Architect's Orb", "Vaal Catalysing Infuser", "Vaal Cultivation Orb", "Divine Orb",
 		"Vaal Blacksmith's Infuser", "Core Destabiliser", "Orb of Annulment", "Crystallised Corruption",
 		"Kamasa's Orb of Sacrifice", "Perfect Jeweller's Orb",
 	}},
-	{LookValuable, "valuable: worth 10 to 100 Exalted Orbs", []string{
+	{LookValuable, []string{
 		"Greater Chaos Orb", "Cryptic Key", "Ancient Infuser", "Perfect Orb of Augmentation", "Vaal Armourer's Infuser",
 		"Kopec's Orb of Sacrifice", "Chaos Orb", "Perfect Regal Orb", "Yugul's Orb of Sacrifice", "Perfect Orb of Transmutation",
 	}},
-	{LookCrafting, "good for crafting", []string{
+	{LookCrafting, []string{
 		"Exalted Orb", "Greater Exalted Orb", "Regal Orb", "Greater Regal Orb", "Orb of Chance", "Yaomac's Orb of Sacrifice",
 		"Gemcutter's Prism", "Vaal Orb", "Greater Jeweller's Orb", "Orb of Alchemy", "Artificer's Orb",
 	}},
@@ -83,6 +83,17 @@ func defaultTreatment(name string) string {
 		}
 	}
 	return TreatNormal
+}
+
+// UsualTreatments are the defaults of the items that are something special.
+func UsualTreatments() map[string]string {
+	usual := map[string]string{}
+	for _, group := range currencyGroups {
+		for _, name := range group.items {
+			usual[name] = group.look
+		}
+	}
+	return usual
 }
 
 // Treatment is how the filter treats a single item.
@@ -161,14 +172,17 @@ func singleItems(s Settings) section {
 
 func currency(s Settings) section {
 	section := section{
-		file:  "10-currency.filter",
-		notes: []string{"Groups follow poe.ninja prices for Conquerors of Wraeclast on 2026-12-30."},
+		file: "10-currency.filter",
+		notes: []string{
+			"Groups follow poe.ninja prices for Conquerors of Wraeclast on 2026-12-30, unless the player moved an item:",
+			"jackpot is worth over 100 Exalted Orbs, valuable is worth 10 to 100.",
+		},
 	}
 	styles, items := currencyStyles(s.Theme), s.GroupItems()
 	for _, group := range currencyGroups {
 		if len(items[group.look]) > 0 {
 			section.blocks = append(section.blocks, block{
-				id: group.look, comment: group.comment,
+				id: group.look, comment: strings.ToLower(LookNames[group.look]),
 				when: []string{equals("BaseType", items[group.look]...)}, style: styles[group.look],
 			})
 		}

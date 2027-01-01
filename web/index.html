@@ -11,17 +11,20 @@
 <link rel="stylesheet" href="files/fonts/fonts.css">
 <link rel="stylesheet" href="files/style.css">
 
+<button type="button" class="side skip" id="skip" hidden>Skip to your choices</button>
 <main class="ground" id="ground">
-  <header>
-    <h1>Loot filter maker</h1>
-    <p>This is how your drops will look. Click one to change it.</p>
-  </header>
-  <div class="notice" id="kept" role="status" hidden>
-    <span></span>
-    <button type="button" class="link" id="restoreKept">Back to mine</button>
-    <button type="button" class="link" id="forgetKept">Keep this one</button>
+  <div class="scene">
+    <header>
+      <h1>Loot filter maker</h1>
+      <p>This is how your drops will look. Click one to change it.</p>
+    </header>
+    <div class="notice" id="kept" role="status" hidden>
+      <span></span>
+      <button type="button" class="link" id="restoreKept">Back to mine</button>
+      <button type="button" class="link" id="forgetKept">Keep this one</button>
+    </div>
+    <div id="drops" aria-live="off"><p class="loading">Loading the game's items...</p></div>
   </div>
-  <div id="drops" aria-live="off"><p class="loading">Loading the game's items...</p></div>
   <div class="views">
     <fieldset class="chips"><legend>View</legend>
       <label class="chip"><input type="radio" name="view" value="sorted" checked>Sorted</label>
@@ -35,7 +38,12 @@
   </div>
 </main>
 
-<aside class="panel" id="side" hidden>
+<aside class="panel" id="side" aria-label="Your choices" hidden>
+  <div class="bar" id="bar">
+    <button type="button" class="link" id="undo" title="Ctrl+Z" disabled>Undo</button>
+    <button type="button" class="link" id="redo" title="Ctrl+Y" disabled>Redo</button>
+    <button type="button" class="link" id="openCheck">Check a drop from the game</button>
+  </div>
   <form class="choices" id="editor" hidden>
     <button type="button" class="link back">Back to your build</button>
     <h2 tabindex="-1"></h2>
@@ -43,8 +51,9 @@
     <p class="note" id="moreLooks">Colours, size and sound are in Advanced. <button type="button" class="link" name="advanced">Show them</button></p>
     <div class="controls"></div>
     <button type="button" class="link" id="sharedLook"></button>
+    <button type="button" class="link" id="byLevel"></button>
     <fieldset class="chips" id="groupItems"><legend>Items in this group</legend></fieldset>
-    <button type="button" class="link" id="treat">Treat this item differently</button>
+    <button type="button" class="link" id="treat"></button>
     <button type="button" class="link" name="reset">Reset to the default look</button>
   </form>
   <form class="choices" id="items" hidden>
@@ -55,20 +64,24 @@
     <ul class="found"></ul>
     <fieldset id="treatment" hidden><legend></legend></fieldset>
     <button type="button" class="link" id="ownLook">Change its look</button>
-    <fieldset class="chips" id="changedItems"><legend>Items you changed</legend></fieldset>
+    <button type="button" class="link" id="resetItem">Back to the default for this item</button>
+    <fieldset class="chips changed-items"><legend>Items you changed</legend></fieldset>
   </form>
   <form class="choices" id="check" hidden>
     <button type="button" class="link back">Back to your build</button>
     <h2 tabindex="-1">Check a drop</h2>
     <p class="note">In the game, point at an item and press Ctrl+C. Then press Ctrl+V anywhere on this page.</p>
-    <textarea name="text" rows="7" placeholder="Item Class: ..." aria-label="Copied item" autocomplete="off" spellcheck="false"></textarea>
-    <label class="area" id="area" hidden>Area level <output></output> <input type="range" name="area"></label>
-    <div class="warnings" role="status"></div>
+    <textarea name="text" rows="4" placeholder="Item Class: ..." aria-label="Copied item" autocomplete="off" spellcheck="false"></textarea>
+    <label class="area" id="area" hidden>Level of the area where it dropped <input type="number" name="area"></label>
+    <div role="status">
+      <div class="warnings"></div>
+      <p class="verdict"></p>
+      <p class="assumed"></p>
+    </div>
     <div class="checked" hidden>
       <div class="patch"></div>
-      <p class="verdict"></p>
       <p class="note facts"></p>
-      <button type="button" class="link" name="look">Change this look</button>
+      <button type="button" class="link" name="look"></button>
       <button type="button" class="link" name="treat">Treat this item differently</button>
       <p class="note">This is the item as it is now. If you identified it, or added sockets or quality, it looked different when it dropped.</p>
     </div>
@@ -82,18 +95,19 @@
     <p class="note" data-level="basic">Pick what you use. The rest is decided for you.</p>
     <p class="note" data-level="advanced">Choose which rarities you want to see, for each type of item.</p>
     <p class="note" data-level="expert">Click a type to set its levels and looks, or change a single item.</p>
-    <p class="carried" id="carried" hidden><span></span> <button type="button" class="link">See them</button></p>
+    <p id="toBasic" data-level="advanced expert"><span></span> <button type="button" class="link to-level" value="basic">Go to Basic</button></p>
+    <p class="callout" id="carried" hidden><span></span> <button type="button" class="link to-level">See them</button></p>
 
     <div class="controls" data-level="basic">
       <fieldset class="chips" id="weapons"><legend>Weapons</legend></fieldset>
       <fieldset class="chips" id="offHands"><legend>Off-hands</legend></fieldset>
       <fieldset class="chips" id="defences"><legend>Armour</legend>
-        <p class="note">Pick your goal first, then anything else you would wear.</p>
+        <p class="note">Pick what you mainly wear first: that is your goal, and it gets the strongest look. Then add anything else you would wear.</p>
       </fieldset>
       <fieldset class="chips" id="kinds"><legend>Also show</legend>
         <p class="note">These switches never hide uniques.</p>
       </fieldset>
-      <fieldset id="accents"><legend>Accent colour</legend>
+      <fieldset id="accents"><legend>Accent colour: <span id="accentName"></span></legend>
         <p class="note">Marks gear for your build with borders and backgrounds.</p>
         <div class="accents"></div>
         <div class="warnings" id="accentWarnings" role="status"></div>
@@ -101,8 +115,9 @@
     </div>
 
     <fieldset data-level="advanced expert"><legend>What to show</legend>
+      <p class="note">Click White, Magic, Rare or Unique to change the whole column.</p>
       <div class="grid" id="grid"></div>
-      <p class="note">Weapons and armour with sockets or quality still show, because you can scrap or improve them.</p>
+      <p class="note" id="improved"><span></span></p>
     </fieldset>
     <fieldset id="texts" data-level="advanced"><legend>Text colours</legend>
       <p class="note">Tell you what kind of drop it is. To change one label only, click it instead.</p>
@@ -113,9 +128,10 @@
     <fieldset data-level="expert"><legend>Single items</legend>
       <p class="note">Give one item its own look, move it to another currency group, or hide it.</p>
       <button type="button" class="side" id="openItems">Change one item</button>
-      <button type="button" class="side" id="openCheck">Check a drop from the game</button>
+      <div class="chips changed-items" role="group" aria-label="Items you changed"><p>Items you changed:</p></div>
     </fieldset>
 
+    <p class="note saved" role="status"></p>
     <p class="foot">
       <button type="button" class="link" id="openFile">Open a filter you made here</button>
       <button type="button" class="link" id="startOver">Start over</button>
@@ -124,13 +140,29 @@
     <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="files/LICENSE-repoe.txt">license</a>). Fonts: Alegreya (<a href="files/fonts/OFL.txt">license</a>). The game's font and light differ a little from this page.</p>
   </form>
   <form class="finish" id="finish">
-    <p id="summary"></p>
+    <details class="steps">
+      <summary>How to use it in the game</summary>
+      <div>
+        <p>The first time:</p>
+        <ol>
+          <li>Move the downloaded file to <b>Documents\My Games\Path of Exile 2</b> (inside OneDrive, if that holds your Documents).</li>
+          <li>In the game, open Options, Game, Item Filter.</li>
+          <li>Press reload and choose your filter.</li>
+        </ol>
+        <p>After you change it here:</p>
+        <ol>
+          <li>Download it again, and replace the old file in that folder. The name must stay the same.</li>
+          <li>Press reload in the same place. The game can keep running.</li>
+        </ol>
+      </div>
+    </details>
+    <p id="summary" role="status"></p>
+    <p id="result" role="status"></p>
     <label class="name">File name <input id="name" autocomplete="off" spellcheck="false" maxlength="40"></label>
     <div class="go">
       <button class="main">Download filter</button>
       <button type="button" class="side" id="copyLink">Copy link</button>
     </div>
-    <p id="result" role="status"></p>
   </form>
 </aside>
 

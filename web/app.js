@@ -1,115 +1,116 @@
-// Keeps the settings, and connects the controls to the engine and the drawing.
-import { showCheck } from "./check.js";
-import { buildEditor, readControl, showLook } from "./editor.js";
+// Connects the controls to the engine, the player's filter and the drawing.
+import { buildCheck, showCheck } from "./check.js";
+import { canFocus, isTextField } from "./dom.js";
+import { buildEditor, showLook } from "./editor.js";
+import { createEdits, itemLook, itemOfLook } from "./edits.js";
 import { loadEngine } from "./engine.js";
-import { element } from "./dom.js";
-import { buildGrid, showGrid } from "./grid.js";
+import { readFilter, receiveFiles, saveFile } from "./files.js";
+import { buildFinish, offerLink, showFinish, tell } from "./finish.js";
+import { buildGrid, focusKind, showGrid } from "./grid.js";
 import { drawDrops } from "./ground.js";
-import { buildItems, showFound, showItem } from "./items.js";
-import { buildPanel, showKinds, showLevel, showSettings, showWarnings } from "./panel.js";
+import { buildItems, showItem } from "./items.js";
+import { makeLink } from "./link.js";
+import { buildNotice, showNotice } from "./notice.js";
+import { buildPanel, showChanged, showColorWarnings, showImproved, showKinds, showLevel, showSaved, showSettings } from "./panel.js";
+import { firstFilter, startSession } from "./session.js";
+import { BUILD, CHECK, createSide, onDrop, onItem, onLook } from "./side.js";
 import { loadSounds } from "./sound.js";
 import * as store from "./store.js";
+import { buildUndo, showUndo } from "./undo.js";
 
 const find = (selector) => document.querySelector(selector);
 const ground = find("#ground");
 const drops = find("#drops");
 const panel = find("#panel");
+const grid = find("#grid");
 const editor = find("#editor");
 const items = find("#items");
 const check = find("#check");
 const finish = find("#finish");
-const result = find("#result");
 const notice = find("#kept");
-
-// What the side shows: the build, one look, the single items, or a drop to check.
-const BUILD = { view: "build" };
-// The kind and rarity are there if they decide whether these drops show.
-const onLook = (look, kind = "", rarity = "") => ({ view: "look", look, kind, rarity });
-const onDrop = ({ dataset: { look, kind, rarity } }) => onLook(look, kind, rarity);
-const onItem = (item) => ({ view: "items", item });
-const CHECK = { view: "check" };
-// The engine names the look of a single item like this.
-const itemLook = (name) => `item:${name}`;
-
-const KEPT_MESSAGES = {
-  link: "This filter came from a link. Your own is safe.",
-  reset: "You started over. Your last filter is safe.",
-  file: "You opened a filter. The one you had before is safe.",
-};
-
-const LARGEST_FILTER = 5_000_000; // bytes; finished filters are far smaller
-
-function toggle(list, value) {
-  return list.includes(value) ? list.filter((other) => other !== value) : [...list, value];
-}
-
-function without(object, key) {
-  const { [key]: _, ...rest } = object;
-  return rest;
-}
-
-function save({ name, text }) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
-  Object.assign(document.createElement("a"), { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** Settings to begin with: from a link, from the last visit, or the defaults. */
-async function firstSettings(ask, defaults) {
-  let mine = null;
-  let problem = "";
-  try {
-    const saved = store.loadSettings();
-    if (saved) mine = ask("restore", saved);
-  } catch (error) {
-    problem = `Your saved filter could not be opened: ${error.message}.`;
-  }
-  try {
-    const linked = await store.takeLink();
-    if (linked) {
-      const shared = ask("restore", linked);
-      store.keepBefore("link", mine, shared, defaults);
-      store.saveSettings(shared);
-      return { settings: shared, problem };
-    }
-  } catch (error) {
-    problem = `The link could not be opened: ${error.message}.`;
-  }
-  return { settings: mine ?? defaults, problem };
-}
+const bar = find("#bar");
 
 async function start(ask) {
   const options = ask("options");
   const sounds = await loadSounds();
-  let { settings, problem } = await firstSettings(ask, options.start);
+  const first = await firstFilter(ask, options.start);
+  const session = startSession(first, options.start, update);
+  const edits = createEdits(session, ask);
+  const findDrop = (look) => look && drops.querySelector(`[data-look="${CSS.escape(look)}"]`);
+  const side = createSide({ build: panel, look: editor, items, check }, draw, findDrop);
   let preview;
-  let side = BUILD;
   let level = store.loadLevel();
+  let areaLevel = store.loadAreaLevel(); // of the drop that the player checks
   let openKind = ""; // whose levels and looks the grid shows
 
-  // The item whose own look is being edited, if any.
-  const ownItem = () => preview.changed.find((name) => itemLook(name) === side.look);
+  // --- Showing ---
+
+  function update() {
+    const { settings } = session;
+    const used = document.activeElement;
+    preview = ask("preview", settings);
+    // The page wears the player's accent too.
+    document.documentElement.style.setProperty("--accent", settings.theme.accent);
+    showSettings(panel, options, settings);
+    showColorWarnings(panel, preview.warnings);
+    showLevel(panel, level, preview);
+    showKinds(panel, preview.kinds);
+    showImproved(panel, preview.improved);
+    showChanged(panel, preview.changed);
+    showGrid(grid, settings, preview.kinds, { expert: level === "expert", open: openKind });
+    showFinish(finish, { name: settings.name, summary: preview.problem || preview.summary });
+    showSaved(panel, session.saved);
+    showNotice(notice, session.kept);
+    showUndo(bar, session);
+    leaveLostLook();
+    draw();
+    // The change may have taken away the control that had the keyboard.
+    if (used !== document.body && !canFocus(document.activeElement)) side.focus();
+  }
+
+  /** An undo can take away the look of a single item that is being edited. */
+  function leaveLostLook() {
+    const { view, look } = side.current;
+    if (view !== "look" || preview.looks[look]) return;
+    const name = itemOfLook(look);
+    side.show(name ? onItem(name) : BUILD);
+  }
 
   function draw() {
+    const { view, look, kind, rarity, item } = side.current;
     drawDrops(drops, preview.drops, {
       loose: find("[name=view]:checked").value === "loose", showHidden: find("#hidden").checked,
-      selected: side.look, hint: preview.missing,
+      selected: look, hint: preview.missing,
     });
-    panel.hidden = side.view !== "build";
-    editor.hidden = side.view !== "look";
-    items.hidden = side.view !== "items";
-    check.hidden = side.view !== "check";
-    if (side.view === "look") showLook(editor, preview.looks[side.look], { item: ownItem(), playable: sounds.playable, show: showing(), level });
-    if (side.view === "items") showItem(items, side.item, preview);
-    if (side.view === "check") checkDrop();
+    if (view === "look") {
+      showLook(editor, preview.looks[look], { item: lookItem(), kind: canLevel(rarity) ? labelOf(kind) : "", playable: sounds.playable, show: showing(), level });
+    }
+    if (view === "items") showItem(items, item, preview, options.usual);
+    if (view === "check") checkDrop();
   }
+
+  // The item that the player clicked, or whose own look is being edited, if any.
+  const lookItem = () => side.current.item || itemOfLook(side.current.look);
+  const canLevel = (wanted) => options.rarities.some(({ id, levels }) => id === wanted && levels);
+  const labelOf = (kind) => options.kinds.find(({ id }) => id === kind)?.label ?? "";
 
   /** What the checkbox of the editor is about, or nothing if the looks are shared by several choices. */
   function showing() {
-    const { kind, rarity, look, shared } = side;
+    const { kind, rarity, look, shared } = side.current;
     if (shared) return undefined;
     if (kind) return { label: `Show ${preview.kinds[kind].names[rarity]}`, checked: preview.kinds[kind].show[rarity] };
     return { label: "Show these drops", checked: preview.looks[look].values.show };
+  }
+
+  function checkDrop() {
+    const text = check.elements.text.value;
+    const { usesLevels } = preview;
+    if (!text.trim()) return showCheck(check, { usesLevels });
+    try {
+      showCheck(check, { checked: ask("check", { settings: session.settings, text, areaLevel }), usesLevels });
+    } catch (error) {
+      showCheck(check, { problem: error.message, usesLevels });
+    }
   }
 
   function setLevel(next) {
@@ -119,271 +120,176 @@ async function start(ask) {
     panel.scrollTop = 0;
   }
 
-  /** Shows or hides rarities of kinds of item. No rarities means what the switches in Basic are about. */
-  function choose(kinds, rarities, show) {
-    change(ask("choose", { settings, kinds, rarities, show }));
+  // --- Other filters ---
+
+  /** Shows another filter in place of the current one. */
+  function replace(reason, settings) {
+    side.show(BUILD);
+    session.replace(reason, settings);
   }
 
-  function changeKind(kind, changes) {
-    const kinds = { ...settings.kinds, [kind]: { ...settings.kinds[kind], ...changes } };
-    change(ask("restore", { ...settings, kinds })); // which also leaves out what no longer says anything
-  }
-
-  function checkDrop() {
-    const text = check.elements.text.value;
-    const areaLevel = Number(check.elements.area.value);
-    area.hidden = !preview.usesLevels;
-    area.querySelector("output").value = areaLevel;
-    if (!text.trim()) return showCheck(check, {});
+  async function openFile(file) {
     try {
-      showCheck(check, { checked: ask("check", { settings, text, areaLevel }) });
+      const { settings, edited } = ask("reopen", await readFilter(file));
+      replace("file", settings);
+      tell(finish, edited
+        ? `Opened ${file.name}. Someone changed it by hand: those changes are not shown here, and a new download will not have them.`
+        : `Opened ${file.name}. Change what you like, then download it again to replace the old file.`);
     } catch (error) {
-      showCheck(check, { problem: error.message });
+      tell(finish, `${file.name} could not be opened: ${error.message}.`);
     }
   }
 
-  function showNotice() {
-    const message = KEPT_MESSAGES[store.loadKept()?.reason];
-    notice.hidden = !message;
-    notice.querySelector("span").textContent = message ?? "";
+  // --- Connecting the controls ---
+
+  const openItem = (name) => side.open(onItem(name));
+  function openLook(look, ...about) {
+    side.open(onLook(look, ...about));
+    findDrop(look)?.scrollIntoView({ block: "nearest" }); // the player did not come from the drop
   }
 
-  function change(changes) {
-    settings = { ...settings, ...changes };
-    store.saveSettings(settings);
-    update();
-  }
-
-  /** Shows other settings in place of the current ones. */
-  function replace(others) {
-    settings = others;
-    store.saveSettings(settings);
-    finish.elements.name.value = settings.name;
-    side = BUILD;
-    update();
-    showNotice();
-  }
-
-  function update() {
-    preview = ask("preview", settings);
-    // The page wears the player's accent too.
-    document.documentElement.style.setProperty("--accent", settings.theme.accent);
-    showSettings(panel, options, settings);
-    showWarnings(panel, preview.warnings);
-    showLevel(panel, level, preview.beyond);
-    showKinds(panel, preview.kinds);
-    showGrid(grid, settings, preview.kinds, { expert: level === "expert", open: openKind });
-    find("#summary").textContent = preview.missing || preview.summary;
-    result.textContent = "";
-    draw();
-  }
-  const changeTheme = (changes) => change({ theme: { ...settings.theme, ...changes } });
-
-  function changeLook(changes) {
-    const { changes: all } = settings;
-    change({ changes: { ...all, [side.look]: { ...all[side.look], ...changes } } });
-  }
-
-  function open(next) {
-    const previous = side;
-    side = next;
-    draw();
-    const shown = { build: panel, look: editor, items, check }[side.view];
-    shown.scrollTop = 0;
-    if (side.view !== "build") shown.querySelector("h2").focus();
-    else if (previous.look) drops.querySelector(`[data-look="${CSS.escape(previous.look)}"]`)?.focus();
-  }
-
-  function treat(name, treatment) {
-    const look = itemLook(name);
-    // A new treatment starts fresh, without changes made to the item's earlier look.
-    change({ items: { ...settings.items, [name]: treatment }, changes: without(settings.changes, look) });
-    if (treatment === "own") open(onLook(look));
-  }
-
-  const grid = find("#grid");
-  const area = find("#area"); // only matters to a filter that uses levels
-  buildPanel(panel, options);
-  buildGrid(grid, options);
-  Object.assign(check.elements.area, { min: options.levels.min, max: options.levels.max, value: 65 });
-  buildEditor(editor, options.editor, sounds.playable);
-  buildItems(items, options.treatments);
-  finish.elements.name.value = settings.name;
-  find("#side").hidden = false;
-  update();
-  showNotice();
-  result.textContent = problem;
-
-  panel.addEventListener("input", ({ target }) => {
-    if (target.name === "gear") change({ gear: toggle(settings.gear, target.value) });
-    else if (target.name === "defence") change({ defences: toggle(settings.defences, target.value) });
-    else if (target.name === "kind") choose([target.value], [], target.checked);
-    else if (target.name === "level") setLevel(target.value);
-    else if (target.name === "outgrown") changeKind(target.dataset.kind, { outgrown: target.checked });
-    else if (target.name === "text") changeTheme({ text: { ...settings.theme.text, [target.id.replace("text-", "")]: target.value } });
-    else if (target.id === "accent") changeTheme({ accent: target.value });
+  buildPanel(panel, options, {
+    ...edits,
+    showKind: (kind, show) => edits.choose([kind], [], show),
+    setLevel,
+    openLook,
+    openItem,
   });
-  // When the player is done typing: a 6 on the way to 65 is not a choice.
-  panel.addEventListener("change", ({ target }) => {
-    if (target.type !== "number") return;
-    const { min, max } = options.levels;
-    const wanted = Math.round(Number(target.value));
-    const level = target.value.trim() && wanted ? Math.min(max, Math.max(min, wanted)) : 0;
-    const { kind, class: one } = target.dataset;
-    changeKind(kind, { [target.name]: one ? { ...settings.kinds[kind]?.magic, [one]: level } : level });
-  });
-  grid.addEventListener("click", ({ target }) => {
-    const { kind, rarity } = target.dataset;
-    if (target.matches(".cell")) choose([kind], [rarity], !preview.kinds[kind].show[rarity]);
-    else if (target.matches(".head")) {
+  buildGrid(grid, options, {
+    toggle: (kind, rarity) => edits.choose([kind], [rarity], !preview.kinds[kind].show[rarity]),
+    toggleColumn(rarity) {
       const some = options.kinds.filter(({ rarities }) => rarities.includes(rarity)).map(({ id }) => id);
-      choose(some, [rarity], !some.every((id) => preview.kinds[id].show[rarity]));
-    } else if (target.matches(".type")) {
+      edits.choose(some, [rarity], !some.some((id) => preview.kinds[id].show[rarity])); // most come to hide them
+    },
+    toggleKind(kind) {
       openKind = openKind === kind ? "" : kind;
       update();
-    } else if (target.matches(".look")) open(onLook(target.value, kind, rarity));
+    },
+    setRule: edits.changeKind,
+    setMagicLevel: edits.setMagicLevel,
+    openLook,
   });
-  panel.addEventListener("click", ({ target }) => {
-    if (target.closest("#carried") && target.value) setLevel(target.value);
-    else if (target.matches(".swatch")) changeTheme({ accent: target.value });
-    else if (target.id === "resetText") changeTheme({ text: {} });
+  buildEditor(editor, options.editor, sounds.playable, {
+    show(show) {
+      const { kind, rarity, look } = side.current;
+      if (kind) edits.choose([kind], [rarity], show);
+      else edits.changeLook(look, { show });
+    },
+    change: (changes, gesture) => edits.changeLook(side.current.look, changes, gesture),
+    listen() {
+      const { sound, volume } = preview.looks[side.current.look].values;
+      sounds.play(sound, volume);
+    },
+    reset: () => edits.resetLook(side.current.look),
+    seeMore: () => setLevel("advanced"),
+    openItem,
+    treatItem: () => openItem(lookItem()),
+    openShared: (look) => side.open({ ...onLook(look), shared: true }),
+    openLevels() {
+      openKind = side.current.kind;
+      side.show(BUILD);
+      setLevel("expert");
+      focusKind(grid, openKind);
+    },
   });
+  buildItems(items, options.treatments, {
+    search: (text) => ask("search", text),
+    treat(treatment) {
+      const { item } = side.current;
+      edits.treat(item, treatment);
+      if (treatment === "own") openLook(itemLook(item));
+    },
+    reset: () => edits.treat(side.current.item),
+    openItem,
+    openLook: () => openLook(itemLook(side.current.item)),
+  });
+  buildCheck(check, options.levels, areaLevel, {
+    check(newLevel) {
+      if (newLevel) store.saveAreaLevel(areaLevel = newLevel);
+      checkDrop();
+    },
+    openDrop: (drop) => side.open(onDrop(drop)),
+    openItem,
+  });
+  buildFinish(finish, {
+    rename: edits.rename,
+    download() {
+      try {
+        const file = ask("download", session.settings);
+        saveFile(file);
+        tell(finish, `Downloaded ${file.name}. Move it to the game's folder, then press reload in the game. “How to use it in the game” shows where.`);
+      } catch (error) {
+        tell(finish, `Nothing downloaded: ${error.message}.`);
+      }
+    },
+    async copyLink() {
+      const link = await makeLink(session.settings);
+      try {
+        await navigator.clipboard.writeText(link);
+        tell(finish, "Link copied. It contains all your settings.");
+      } catch {
+        offerLink(finish, link);
+      }
+    },
+  });
+  buildNotice(notice, {
+    takeBack() {
+      try {
+        const settings = ask("restore", session.kept.settings);
+        side.show(BUILD);
+        session.takeBack(settings);
+      } catch (error) {
+        tell(finish, `Your earlier filter could not be opened: ${error.message}.`);
+      }
+    },
+    forget: session.forgetKept,
+  });
+  buildUndo(bar, session);
+  receiveFiles(find("#openFile"), find("#filterFile"), openFile);
 
-  editor.addEventListener("input", ({ target }) => {
-    if (target.name === "show" && side.kind) choose([side.kind], [side.rarity], target.checked);
-    else changeLook({ [target.name]: readControl(target) });
-  });
-  const listen = () => {
-    const { sound, volume } = preview.looks[side.look].values;
-    sounds.play(sound, volume);
-  };
-  // When the player lets go of the slider, not at every step.
-  editor.addEventListener("change", ({ target }) => {
-    if (target.name === "sound" || target.name === "volume") listen();
-  });
-  editor.addEventListener("click", ({ target }) => {
-    if (target.name === "listen") listen();
-    else if (target.matches(".item-chip")) open(onItem(target.value));
-    else if (target.id === "treat") open(onItem(ownItem()));
-    else if (target.id === "sharedLook") open({ ...onLook(target.value), shared: true });
-    else if (target.name === "advanced") setLevel("advanced");
-    else if (target.name === "reset") change({ changes: without(settings.changes, side.look) });
-  });
-
-  items.addEventListener("input", ({ target }) => {
-    if (target.name === "search") showFound(items, ask("search", target.value));
-    else if (target.name === "treatment") treat(side.item, target.value);
-  });
-  items.addEventListener("click", ({ target }) => {
-    const chosen = target.closest(".found button, .item-chip");
-    if (chosen) open(onItem(chosen.value));
-    else if (target.id === "ownLook") open(onLook(itemLook(side.item)));
-  });
-  check.addEventListener("input", checkDrop);
-  check.addEventListener("click", ({ target }) => {
-    const drop = target.closest(".drop");
-    if (drop) open(onDrop(drop));
-    else if (target.name === "look") open(onDrop(check.querySelector(".drop")));
-    else if (target.name === "treat") open(onItem(target.value));
-  });
-  find("#openCheck").addEventListener("click", () => {
-    open(CHECK);
-    check.elements.text.focus();
-  });
-  // An item copied from the game can be pasted anywhere, except where the player is typing something else.
-  document.addEventListener("paste", (event) => {
-    const text = event.clipboardData.getData("text");
-    if (event.target === check.elements.text || !/^Rarity: /m.test(text)) return;
-    event.preventDefault();
-    check.elements.text.value = text;
-    open(CHECK);
-  });
-
+  find("#startOver").addEventListener("click", () => replace("reset", options.start));
+  find("#skip").addEventListener("click", side.focus);
   find("#openItems").addEventListener("click", () => {
-    open(onItem());
+    openItem();
     items.elements.search.focus();
   });
-  for (const back of document.querySelectorAll(".back")) back.addEventListener("click", () => open(BUILD));
-  for (const form of [panel, editor, items, check]) form.addEventListener("submit", (event) => event.preventDefault());
-
-  finish.addEventListener("input", ({ target }) => change({ name: target.value.trim() }));
-  finish.addEventListener("submit", (event) => {
-    event.preventDefault();
-    try {
-      const file = ask("download", settings);
-      save(file);
-      result.textContent = `Move ${file.name} to Documents\\My Games\\Path of Exile 2 (inside OneDrive, if that holds your Documents). In the game, open Options, Game, Item Filter, press reload and choose it.`;
-    } catch (error) {
-      result.textContent = `Nothing downloaded: ${error.message}.`;
-    }
-  });
-
-  find("#copyLink").addEventListener("click", async () => {
-    const link = await store.makeLink(settings);
-    try {
-      await navigator.clipboard.writeText(link);
-      result.textContent = "Link copied. It contains all your settings.";
-    } catch {
-      const field = element("input", { className: "shared-link", value: link, readOnly: true, ariaLabel: "Link to this filter" });
-      result.replaceChildren("Copy this link. It contains all your settings.", field);
-      field.select();
-    }
-  });
-  async function openFile(file) {
-    if (!file) return;
-    try {
-      if (file.size > LARGEST_FILTER) throw new Error("it is too large to be a filter");
-      const { settings: opened, edited } = ask("reopen", await file.text());
-      store.keepBefore("file", settings, opened, options.start);
-      replace(opened);
-      result.textContent = edited
-        ? `Opened ${file.name}. Someone changed it by hand: those changes are not shown here, and a new download will not have them.`
-        : `Opened ${file.name}. Change what you like, then download it again to replace the old file.`;
-    } catch (error) {
-      result.textContent = `${file.name} could not be opened: ${error.message}.`;
-    }
+  function openCheck() {
+    side.open(CHECK);
+    check.elements.text.focus();
   }
-  const picker = find("#filterFile");
-  find("#openFile").addEventListener("click", () => picker.click());
-  picker.addEventListener("change", async () => {
-    await openFile(picker.files[0]);
-    picker.value = ""; // so the same file can be chosen again
-  });
-  // A file can also be dropped anywhere on the page.
-  const hasFile = (event) => event.dataTransfer?.types.includes("Files");
-  document.addEventListener("dragover", (event) => {
-    if (hasFile(event)) event.preventDefault();
-  });
-  document.addEventListener("drop", (event) => {
-    if (!hasFile(event)) return;
+  find("#openCheck").addEventListener("click", openCheck);
+  // An item copied from the game can be pasted anywhere, except where the player is typing something else.
+  // While the check is open, any other text is meant for it too, and gets an answer.
+  document.addEventListener("paste", (event) => {
+    const text = event.clipboardData.getData("text");
+    const forCheck = /^Rarity: /m.test(text) || (side.current.view === "check" && text.trim() && !isTextField(event.target));
+    if (event.target === check.elements.text || !forCheck) return;
     event.preventDefault();
-    openFile(event.dataTransfer.files[0]);
+    check.elements.text.value = text;
+    side.open(CHECK);
   });
-
-  find("#startOver").addEventListener("click", () => {
-    store.keepBefore("reset", settings, options.start, options.start);
-    replace(options.start);
-  });
-  find("#restoreKept").addEventListener("click", () => {
-    replace(ask("restore", store.loadKept().settings));
-    store.forgetKept();
-    showNotice();
-  });
-  find("#forgetKept").addEventListener("click", () => {
-    store.forgetKept();
-    showNotice();
-  });
-  // A link pasted into this tab changes only the part after the #, which does not load the page again.
-  addEventListener("hashchange", () => location.reload());
 
   ground.addEventListener("click", ({ target }) => {
     const drop = target.closest(".drop");
-    if (drop) open(onDrop(drop));
+    if (drop) side.open(onDrop(drop));
   });
   ground.addEventListener("change", ({ target }) => {
     if (target.name === "ground") ground.classList.toggle("sand", target.value === "sand");
     else draw();
   });
+  for (const back of document.querySelectorAll(".back")) back.addEventListener("click", () => side.open(BUILD));
+  document.addEventListener("submit", (event) => event.preventDefault()); // the page answers every form itself
+  // The player let go of a slider or left a control. Arrow keys on a slider are one change until then.
+  for (const end of ["pointerup", "focusout"]) document.addEventListener(end, session.settle);
+  document.addEventListener("change", ({ target }) => {
+    if (target.type === "color") session.settle(); // closed the colour picker, which keeps the keyboard
+  });
+  // A link pasted into this tab changes only the part after the #, which does not load the page again.
+  addEventListener("hashchange", () => location.reload());
+
+  find("#side").hidden = find("#skip").hidden = false;
+  update();
+  tell(finish, first.problem);
 }
 
 try {

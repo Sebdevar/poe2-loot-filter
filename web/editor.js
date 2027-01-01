@@ -1,5 +1,7 @@
 // The controls for a single look. They know nothing about filters.
-import { element, itemChip } from "./dom.js";
+import { element, showItemChips, showWarnings } from "./dom.js";
+
+const DRAGGED = ["range", "color"]; // types of control
 
 function row(label, control, output = "") {
   return element("label", { className: "row" }, element("span", {}, label), control, output);
@@ -17,8 +19,11 @@ function select(name, choices) {
   return element("select", { name }, ...choices.map(({ id, label }) => element("option", { value: id }, label)));
 }
 
-/** Fills the editor with its controls. */
-export function buildEditor(editor, { size, solid, sound, volume, beams, icons }, playable) {
+/**
+ * Fills the editor with its controls. Actions: show, change, listen, reset, seeMore, openItem, treatItem,
+ * openShared, openLevels. Change gets a gesture for controls that the player drags.
+ */
+export function buildEditor(editor, { size, solid, sound, volume, beams, icons }, playable, actions) {
   const sounds = [];
   for (let id = sound.min; id <= sound.max; id++) sounds.push({ id, label: id === 0 ? "Silent" : `Sound ${id}` });
   editor.querySelector(".controls").append(
@@ -27,7 +32,7 @@ export function buildEditor(editor, { size, solid, sound, volume, beams, icons }
       row("Text", color("text")),
       row("Border", color("border")),
       row("Background", color("background")),
-      row("Solid", slider("solid", solid), element("output", { name: "solidValue" })),
+      row("How solid", slider("solid", solid), element("output", { name: "solidValue" })),
       row("Size", slider("size", size), element("output", { name: "sizeValue" }))),
     element("fieldset", { name: "arrival" }, element("legend", {}, "When it drops"),
       row("Sound", select("sound", sounds), playable.length ? element("button", { type: "button", className: "link", name: "listen" }, "Listen") : ""),
@@ -36,13 +41,30 @@ export function buildEditor(editor, { size, solid, sound, volume, beams, icons }
       row("Minimap icon", select("icon", icons)),
       element("p", { className: "note" }, playable.length ? "The game may play it a little louder or softer." : "Sounds only play in the game.")),
   );
+  editor.addEventListener("input", ({ target }) => {
+    if (target.name === "show") actions.show(target.checked);
+    else actions.change({ [target.name]: readControl(target) }, DRAGGED.includes(target.type) ? target.name : "");
+  });
+  // When the player lets go of the slider, not at every step.
+  editor.addEventListener("change", ({ target }) => {
+    if (target.name === "sound" || target.name === "volume") actions.listen();
+  });
+  editor.addEventListener("click", ({ target }) => {
+    if (target.name === "listen") actions.listen();
+    else if (target.name === "advanced") actions.seeMore();
+    else if (target.name === "reset") actions.reset();
+    else if (target.matches(".item-chip")) actions.openItem(target.value);
+    else if (target.id === "treat") actions.treatItem();
+    else if (target.id === "sharedLook") actions.openShared(target.value);
+    else if (target.id === "byLevel") actions.openLevels();
+  });
 }
 
 /**
- * Makes the editor show one look. Item is its item, if it belongs to a single one. Show says
- * what the checkbox is about; without it, other controls decide what shows.
+ * Makes the editor show one look. Item is the one that the player can treat differently, if any. Show says
+ * what the checkbox is about; without it, other controls decide what shows. Kind is what its levels are about, if any.
  */
-export function showLook(editor, { title, values, changed, warnings, items, shared }, { item, playable, show, level }) {
+export function showLook(editor, { title, values, changed, warnings, items, shared }, { item, kind, playable, show, level }) {
   const controls = editor.elements;
   editor.querySelector("h2").textContent = title;
   for (const [name, value] of Object.entries(values)) {
@@ -65,16 +87,18 @@ export function showLook(editor, { title, values, changed, warnings, items, shar
   controls.volume.disabled = values.sound === 0;
   if (controls.listen) controls.listen.disabled = !playable.includes(values.sound);
   controls.reset.disabled = !changed;
-  const group = editor.querySelector("#groupItems");
-  group.hidden = !items || level !== "expert";
-  for (const chip of group.querySelectorAll(".chip")) chip.remove();
-  group.append(...(items ?? []).map(itemChip));
-  editor.querySelector("#treat").hidden = !item;
-  editor.querySelector(".warnings").replaceChildren(...(warnings ?? []).map((text) => element("p", {}, text)));
+  showItemChips(editor.querySelector("#groupItems"), level === "expert" && items || []);
+  const byLevel = editor.querySelector("#byLevel");
+  byLevel.hidden = !kind;
+  byLevel.textContent = `Hide ${kind.toLowerCase()} by level`;
+  const treat = editor.querySelector("#treat");
+  treat.hidden = !item;
+  treat.textContent = `Treat ${item} differently`;
+  showWarnings(editor.querySelector(".warnings"), warnings);
 }
 
 /** Reads a changed control as the value the engine expects. */
-export function readControl(control) {
+function readControl(control) {
   if (control.type === "checkbox") return control.checked;
   if (control.type === "range" || control.name === "sound") return Number(control.value);
   return control.value;

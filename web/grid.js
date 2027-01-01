@@ -1,5 +1,5 @@
 // The grid that says which rarities of each kind of item show, and the levels and looks of one kind.
-import { element } from "./dom.js";
+import { element, readNumber, showButtons, showWarnings } from "./dom.js";
 
 function levelRow(kind, name, label, { min, max }) {
   const field = element("input", { type: "number", name, min, max, placeholder: "any" });
@@ -16,13 +16,14 @@ function magicRows(kind, classes, levels) {
       row.querySelector("input").dataset.class = name;
       return row;
     }),
-    element("p", { className: "note" }, "Lower ones still show if they have sockets or quality."));
+    element("p", { className: "note" }, "Below that level, the note under the types says what happens to ones with sockets or quality."));
 }
 
 function more({ id, outgrows, perClass }, { levels, weapons, offHands }) {
   const box = element("input", { type: "checkbox", name: "outgrown" });
   box.dataset.kind = id;
   const parts = element("div", { className: "more", hidden: true },
+    element("p", { className: "note" }, "Area level is the level of the place you are in. Item level is written on the item. Levels never hide uniques."),
     levelRow(id, "from", "Only from area level", levels),
     levelRow(id, "to", "Only up to area level", levels),
     levelRow(id, "itemLevel", "Lowest item level", levels),
@@ -35,8 +36,11 @@ function more({ id, outgrows, perClass }, { levels, weapons, offHands }) {
   return parts;
 }
 
-/** Fills the grid. Its buttons carry the kind and rarity they are about. */
-export function buildGrid(grid, options) {
+/**
+ * Fills the grid. Its buttons carry the kind and rarity they are about.
+ * Actions: toggle, toggleColumn, toggleKind, setRule, setMagicLevel, openLook.
+ */
+export function buildGrid(grid, options, actions) {
   const { kinds, rarities } = options;
   const button = (className, text, data) => {
     const made = element("button", { type: "button", className }, text);
@@ -51,19 +55,41 @@ export function buildGrid(grid, options) {
     grid.append(button("type", kind.label, { kind: kind.id }));
     for (const { id, label } of rarities) {
       grid.append(kind.rarities.includes(id)
-        ? Object.assign(button("cell", "", { kind: kind.id, rarity: id }), { ariaLabel: `${label} ${kind.label.toLowerCase()}` })
+        ? Object.assign(button("cell", "", { kind: kind.id, rarity: id }), { value: `${label} ${kind.label.toLowerCase()}` })
         : element("span", { className: "none", title: "These do not exist" }, "-"));
     }
     grid.append(more(kind, options));
   }
+  grid.addEventListener("click", ({ target }) => {
+    const { kind, rarity } = target.dataset;
+    if (target.matches(".cell")) actions.toggle(kind, rarity);
+    else if (target.matches(".head")) actions.toggleColumn(rarity);
+    else if (target.matches(".type")) actions.toggleKind(kind);
+    else if (target.matches(".look")) actions.openLook(target.value, kind, rarity);
+  });
+  // When the player is done typing: a 6 on the way to 65 is not a choice.
+  grid.addEventListener("change", ({ target }) => {
+    const { kind, class: one } = target.dataset;
+    if (target.name === "outgrown") actions.setRule(kind, { outgrown: target.checked });
+    else if (one) actions.setMagicLevel(kind, one, readNumber(target));
+    else actions.setRule(kind, { [target.name]: readNumber(target) });
+  });
+}
+
+/** Brings one kind into view, for the player who came to set its levels. */
+export function focusKind(grid, kind) {
+  const type = grid.querySelector(`.type[data-kind="${CSS.escape(kind)}"]`);
+  type.scrollIntoView();
+  type.focus();
 }
 
 /** Makes the grid show the choices. Only an expert can open a kind. */
 export function showGrid(grid, { gear, kinds: rules }, kinds, { expert, open }) {
   for (const cell of grid.querySelectorAll(".cell")) {
     const shown = kinds[cell.dataset.kind].show[cell.dataset.rarity];
-    cell.ariaPressed = String(shown);
+    cell.classList.toggle("shown", shown);
     cell.textContent = shown ? "Show" : "Hide";
+    cell.ariaLabel = `${cell.value}: ${cell.textContent}`;
   }
   for (const type of grid.querySelectorAll(".type")) {
     const { kind } = type.dataset;
@@ -86,11 +112,10 @@ export function showGrid(grid, { gear, kinds: rules }, kinds, { expert, open }) 
     if (magic) magic.hidden = !gear.length || !kinds[kind].show.Magic;
     const outgrown = part.querySelector("[name=outgrown]");
     if (outgrown) outgrown.checked = Boolean(rule.outgrown);
-    part.querySelector(".warnings").replaceChildren(...(warning ? [element("p", {}, warning)] : []));
+    showWarnings(part.querySelector(".warnings"), warning ? [warning] : []);
     const list = part.querySelector(".looks");
     list.hidden = !looks?.length;
-    for (const look of list.querySelectorAll(".look")) look.remove();
-    list.append(...(looks ?? []).map(({ id, title, rarity }) => {
+    showButtons(list, (looks ?? []).map(({ id, title, rarity }) => {
       const made = element("button", { type: "button", className: "link look", value: id }, title);
       Object.assign(made.dataset, { kind, rarity });
       return made;

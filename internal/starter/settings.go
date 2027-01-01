@@ -73,14 +73,22 @@ var armourClasses = []string{"Body Armours", "Helmets", "Gloves", "Boots"}
 
 var validName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-// CheckComplete reports what still has to be chosen before the filter is worth using.
+// CheckBuild reports what still has to be chosen before the filter is worth using.
 // Without gear and defences, it would treat the player's own items as junk.
+func (s Settings) CheckBuild() error {
+	if len(s.Gear) == 0 || len(s.Defences) == 0 {
+		return errors.New("choose at least one weapon or off-hand, and one kind of armour")
+	}
+	return nil
+}
+
+// CheckComplete reports what stops the filter from becoming a file.
 func (s Settings) CheckComplete() error {
 	if !validName.MatchString(s.Name) {
 		return fmt.Errorf("invalid name %q: use lower case letters, digits and hyphens", s.Name)
 	}
-	if len(s.Gear) == 0 || len(s.Defences) == 0 {
-		return errors.New("choose at least one weapon or off-hand, and one kind of armour")
+	if err := s.CheckBuild(); err != nil {
+		return err
 	}
 	return s.check()
 }
