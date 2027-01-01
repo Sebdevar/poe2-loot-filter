@@ -29,7 +29,7 @@ The filter maker shows typical drops as they will look, and has three levels:
 
 - **Basic**: pick your weapons, armour and an accent colour, and turn rings, flasks, charms and the like on or off.
 - **Advanced**: choose which rarities show for each type of item, change text colours, and click any drop to change how it looks and sounds.
-- **Expert**: set area and item levels for each type, hide flasks you have outgrown, treat single items differently, and paste an item copied in the game to see which rule decides about it.
+- **Expert**: set area and item levels for each type, with a separate item level for the magic ones of each weapon, hide flasks you have outgrown, treat single items differently, and paste an item copied in the game to see which rule decides about it.
 
 Changes from a higher level keep counting in a lower one, and the page says so.
 

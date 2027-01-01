@@ -21,7 +21,7 @@ type span struct {
 func (m Maker) drops(s starter.Settings, file filter.File, sample starter.Sample) ([]Drop, error) {
 	base := sample.Item["BaseType"]
 	kind, _ := s.KindOf(m.data.Items[base])
-	rule := s.Kinds[kind.ID]
+	rule := s.RuleFor(kind)
 	spans, err := m.spans(file, sample.Item, rule.Steps())
 	if err != nil {
 		return nil, err
@@ -72,12 +72,11 @@ func (s span) hidden() bool { return s.got.Result() == "Hide" }
 
 // words say which levels these are, like "from area level 70".
 func (s span) words(rule starter.KindRule) string {
-	area := rule.From > 0 || rule.To > 0 || rule.Outgrown
 	level := "level" // of both
 	switch {
-	case rule.ItemLevel == 0:
+	case !rule.UsesItem():
 		level = "area level"
-	case !area:
+	case !rule.UsesArea():
 		level = "item level"
 	}
 	switch {

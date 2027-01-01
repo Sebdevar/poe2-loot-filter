@@ -116,6 +116,12 @@ func TestRandomChoices(t *testing.T) {
 				rule.From, rule.To, rule.ItemLevel = random.IntN(60), 60+random.IntN(41), random.IntN(101)
 				rule.Outgrown = kind.Outgrows && coin()
 			}
+			if kind.PerClass && coin() {
+				rule.Magic = map[string]int{s.Gear[0]: random.IntN(101), "Bows": 50}
+				if coin() {
+					rule.Magic[s.Gear[len(s.Gear)-1]] = 1 + random.IntN(100)
+				}
+			}
 			s.Kinds[kind.ID] = rule
 		}
 		if _, err := Checked(s, data); err != nil {
@@ -153,6 +159,47 @@ func TestChooseReplacesOlderChoice(t *testing.T) {
 	kind, _ := kindByID(KindArmour)
 	if s = choose(t, s, KindArmour, Rare, true); !s.Shows(kind, Rare) || len(s.Changes) > 0 || len(s.Kinds) > 0 {
 		t.Errorf("got %+v, %+v", s.Changes, s.Kinds)
+	}
+}
+
+// Each class has its own limit, which only counts for plain magic items.
+func TestMagicLimits(t *testing.T) {
+	data := load(t)
+	s := witch(t)
+	s.Gear = []string{"Two Hand Swords", "Spears", "Bucklers"}
+	s.Kinds = map[string]KindRule{KindWeapons: {Magic: map[string]int{"Two Hand Swords": 46, "Spears": 60, "Bows": 70}}}
+	usual := usualItems{s, data}
+	for _, hide := range HideLevels {
+		s.Hide = hide
+		for _, c := range []struct {
+			class, rarity string
+			level         int
+			more          string
+			want          string
+		}{
+			{"Two Hand Swords", Magic, 45, "", "Hide"}, {"Two Hand Swords", Magic, 46, "", "Show"},
+			{"Spears", Magic, 59, "", "Hide"}, {"Spears", Magic, 60, "", "Show"}, {"Bucklers", Magic, 1, "", "Show"},
+			{"Spears", Magic, 1, "Quality", "Show"}, {"Spears", Magic, 1, "Sockets", "Show"},
+			{"Spears", Rare, 1, "", "Show"}, {"Spears", Unique, 1, "", "Show"},
+		} {
+			item := filter.Item{"BaseType": usual.ofClass(c.class), "Rarity": c.rarity, "ItemLevel": strconv.Itoa(c.level)}
+			if c.more != "" {
+				item[c.more] = "1"
+			}
+			if got := result(t, s, data, item); got != c.want {
+				t.Errorf("%s, %v: got %s", hide, c, got)
+			}
+		}
+	}
+	weapons, _ := kindByID(KindWeapons)
+	if got := s.RuleFor(weapons).Magic; len(got) != 2 {
+		t.Errorf("limits that matter: %v", got)
+	}
+	for kind, class := range map[string]string{"Rings": "Rings", KindWeapons: "Helmets"} {
+		s.Kinds = map[string]KindRule{kind: {Magic: map[string]int{class: 5}}}
+		if s.check() == nil {
+			t.Errorf("accepted a limit for %s in %s", class, kind)
+		}
 	}
 }
 

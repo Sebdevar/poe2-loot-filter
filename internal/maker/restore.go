@@ -46,6 +46,13 @@ func fill(s *starter.Settings) {
 	if s.Kinds == nil {
 		s.Kinds = map[string]starter.KindRule{}
 	}
+	for id, rule := range s.Kinds {
+		maps.DeleteFunc(rule.Magic, func(_ string, level int) bool { return level == 0 })
+		if len(rule.Magic) == 0 {
+			rule.Magic = nil
+		}
+		s.Kinds[id] = rule
+	}
 	maps.DeleteFunc(s.Kinds, func(_ string, rule starter.KindRule) bool { return len(rule.Show) == 0 && !rule.HasLevels() })
 }
 

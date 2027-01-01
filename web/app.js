@@ -172,7 +172,7 @@ async function start(ask) {
     showWarnings(panel, preview.warnings);
     showLevel(panel, level, preview.beyond);
     showKinds(panel, preview.kinds);
-    showGrid(grid, settings.kinds, preview.kinds, { expert: level === "expert", open: openKind });
+    showGrid(grid, settings, preview.kinds, { expert: level === "expert", open: openKind });
     find("#summary").textContent = preview.missing || preview.summary;
     result.textContent = "";
     draw();
@@ -228,7 +228,9 @@ async function start(ask) {
     if (target.type !== "number") return;
     const { min, max } = options.levels;
     const wanted = Math.round(Number(target.value));
-    changeKind(target.dataset.kind, { [target.name]: target.value.trim() && wanted ? Math.min(max, Math.max(min, wanted)) : 0 });
+    const level = target.value.trim() && wanted ? Math.min(max, Math.max(min, wanted)) : 0;
+    const { kind, class: one } = target.dataset;
+    changeKind(kind, { [target.name]: one ? { ...settings.kinds[kind]?.magic, [one]: level } : level });
   });
   grid.addEventListener("click", ({ target }) => {
     const { kind, rarity } = target.dataset;

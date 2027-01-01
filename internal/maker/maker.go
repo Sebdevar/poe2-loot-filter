@@ -99,6 +99,7 @@ type KindState struct {
 	Names   map[string]string `json:"names"` // what each rarity of it is called, like "rare rings"
 	Looks   []KindLook        `json:"looks"` // to edit
 	Any     bool              `json:"any"`   // shows something besides uniques
+	ByLevel bool              `json:"byLevel"`
 	Warning string            `json:"warning"`
 }
 
@@ -191,7 +192,7 @@ func (m Maker) Preview(s starter.Settings) (Preview, error) {
 	preview.Summary = summary(s, preview.Looks)
 	for _, kind := range starter.Kinds {
 		preview.Kinds[kind.ID] = kindState(s, kind, preview.Looks)
-		preview.UsesLevels = preview.UsesLevels || s.Kinds[kind.ID].HasLevels()
+		preview.UsesLevels = preview.UsesLevels || s.RuleFor(kind).HasLevels()
 	}
 	preview.Changed, preview.Treatments = s.ChangedItems(), map[string]string{}
 	for _, items := range append(slices.Collect(maps.Values(s.GroupItems())), preview.Changed) {
@@ -258,7 +259,7 @@ func shared(look string) *Choice {
 }
 
 func kindState(s starter.Settings, kind starter.Kind, looks map[string]Look) KindState {
-	state := KindState{Show: map[string]bool{}, Names: map[string]string{}, Any: s.ShowsAny(kind)}
+	state := KindState{Show: map[string]bool{}, Names: map[string]string{}, Any: s.ShowsAny(kind), ByLevel: s.RuleFor(kind).HasLevels()}
 	for _, rarity := range kind.Rarities {
 		state.Show[rarity], state.Names[rarity] = s.Shows(kind, rarity), kind.Name(rarity)
 		for _, id := range s.LooksOf(kind, rarity) {
@@ -286,7 +287,7 @@ func beyond(s starter.Settings) string {
 		needs = levelAdvanced
 	}
 	for _, kind := range starter.Kinds {
-		rule := s.Kinds[kind.ID]
+		rule := s.RuleFor(kind)
 		if rule.HasLevels() {
 			return levelExpert
 		}
@@ -316,7 +317,7 @@ func summary(s starter.Settings, looks map[string]Look) string {
 	slices.Sort(hidden)
 	hidden = append(s.Hidden(), hidden...)
 	for _, kind := range starter.Kinds {
-		if s.Kinds[kind.ID].HasLevels() {
+		if s.RuleFor(kind).HasLevels() {
 			hidden = append(hidden, "some "+strings.ToLower(kind.Label)+", by level")
 		}
 	}

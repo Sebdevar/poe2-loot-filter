@@ -19,6 +19,7 @@ func TestRestoreGivesBackEverything(t *testing.T) {
 	s.Items = map[string]string{"Chaos Orb": starter.LookJackpot, "Gold": starter.TreatOwn}
 	s.Changes = map[string]starter.Change{starter.LookRare: {Size: &size}, starter.ItemLook("Gold"): {Size: &size}}
 	s.Kinds["Rings"] = starter.KindRule{Show: map[string]bool{starter.Normal: false}, From: 3, To: 80, ItemLevel: 2}
+	s.Kinds[starter.KindWeapons] = starter.KindRule{Magic: map[string]int{"Wands": 46}}
 	s.Kinds["Life Flasks"] = starter.KindRule{Outgrown: true}
 	s.Changes[starter.KindLook("Rings", starter.Rare)] = starter.Change{Size: &size}
 	raw, err := json.Marshal(s)
@@ -33,7 +34,8 @@ func TestRestoreGivesBackEverything(t *testing.T) {
 
 func TestRestoreFillsGaps(t *testing.T) {
 	m, _ := open(t)
-	for _, saved := range []string{`{}`, `{"gear": null, "defences": null, "theme": {"text": null}, "changes": null, "items": null, "kinds": null}`, `{"kinds": {"Rings": {"from": 0, "show": {}}}}`} {
+	for _, saved := range []string{`{}`, `{"gear": null, "defences": null, "theme": {"text": null}, "changes": null, "items": null, "kinds": null}`, `{"kinds": {"Rings": {"from": 0, "show": {}}}}`,
+		`{"kinds": {"weapons": {"magic": {"Spears": 0}}}}`} {
 		got, err := m.Restore([]byte(saved))
 		if err != nil || !reflect.DeepEqual(got, m.Options().Start) {
 			t.Errorf("%s: got %+v, %v", saved, got, err)

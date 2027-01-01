@@ -139,7 +139,7 @@ func TestStepsMissNothing(t *testing.T) {
 	s := ready(m)
 	s.Kinds = map[string]starter.KindRule{
 		"Rings": {From: 20, To: 40}, "Charms": {From: 5, ItemLevel: 30}, "Life Flasks": {Outgrown: true, To: 90},
-		starter.KindWeapons: {ItemLevel: 50}, starter.KindOtherGear: {To: 60},
+		starter.KindWeapons: {ItemLevel: 20, Magic: map[string]int{"Bows": 50, "Spears": 30}}, starter.KindOtherGear: {To: 60},
 	}
 	text, err := starter.Text(s)
 	if err != nil {

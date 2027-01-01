@@ -31,6 +31,7 @@ type Kind struct {
 	Rarities []string `json:"rarities"` // the ones that exist
 	Gear     bool     `json:"gear"`     // weapons and armour, which the build decides about
 	Outgrows bool     `json:"outgrows"` // has weaker and better versions, such as flasks
+	PerClass bool     `json:"perClass"` // its magic items can have a lowest item level for each class
 }
 
 // The kinds that are not simply one class of items.
@@ -50,7 +51,7 @@ const (
 // Kinds are all the kinds. The ID of most is their class.
 // Flasks and charms are never rare. Whether white jewels exist is not confirmed, so they stay visible.
 var Kinds = []Kind{
-	{ID: KindWeapons, Label: "Weapons", Group: GroupBuild, Rarities: Rarities, Gear: true},
+	{ID: KindWeapons, Label: "Weapons", Group: GroupBuild, Rarities: Rarities, Gear: true, PerClass: true},
 	{ID: KindArmour, Label: "Armour", Group: GroupBuild, Rarities: Rarities, Gear: true},
 	{ID: "Rings", Label: "Rings", Group: GroupAny, Rarities: Rarities},
 	{ID: "Amulets", Label: "Amulets", Group: GroupAny, Rarities: Rarities},
@@ -77,13 +78,20 @@ type KindRule struct {
 	To        int             `json:"to,omitempty"`        // the highest one
 	ItemLevel int             `json:"itemLevel,omitempty"` // the lowest item level that shows
 	Outgrown  bool            `json:"outgrown,omitempty"`  // hide versions that are too weak by now
+	Magic     map[string]int  `json:"magic,omitempty"`     // the lowest item level that shows for plain magic items, by class
 }
 
 // Levels are the choices for the levels in a KindRule.
 var Levels = Range{1, 100}
 
 // HasLevels reports whether the area or the item level matters. That never hides a unique.
-func (r KindRule) HasLevels() bool { return r.From > 0 || r.To > 0 || r.ItemLevel > 0 || r.Outgrown }
+func (r KindRule) HasLevels() bool { return r.UsesArea() || r.UsesItem() }
+
+// UsesArea reports whether the area level matters.
+func (r KindRule) UsesArea() bool { return r.From > 0 || r.To > 0 || r.Outgrown }
+
+// UsesItem reports whether the item level matters.
+func (r KindRule) UsesItem() bool { return r.ItemLevel > 0 || len(r.Magic) > 0 }
 
 // Steps are the levels from which the rule can do something else than one level lower,
 // beginning with the lowest level there is.
@@ -94,6 +102,7 @@ func (r KindRule) Steps() []int {
 			steps = append(steps, next.level+outgrownAfter)
 		}
 	}
+	steps = slices.AppendSeq(steps, maps.Values(r.Magic))
 	steps = slices.DeleteFunc(steps, func(level int) bool { return level < Levels.Min || level > Levels.Max })
 	slices.Sort(steps)
 	return slices.Compact(steps)
@@ -113,7 +122,12 @@ func (s Settings) checkKinds() error {
 				return fmt.Errorf("%s cannot be %q", kind.Label, rarity)
 			}
 		}
-		for _, level := range []int{rule.From, rule.To, rule.ItemLevel} {
+		for class := range rule.Magic {
+			if !kind.PerClass || !slices.Contains(GearClasses, class) {
+				return fmt.Errorf("%s have no levels for %q", kind.Label, class)
+			}
+		}
+		for _, level := range slices.AppendSeq([]int{rule.From, rule.To, rule.ItemLevel}, maps.Values(rule.Magic)) {
 			if level != 0 && (level < Levels.Min || level > Levels.Max) {
 				return fmt.Errorf("levels must be from %d to %d", Levels.Min, Levels.Max)
 			}
@@ -325,6 +339,66 @@ func (s Settings) conditions(k Kind) [][]string {
 	return sets
 }
 
+// RuleFor is the player's rule for a kind, without levels that have nothing to decide about:
+// those of classes that the build does not use, or of magic items that are hidden anyway.
+func (s Settings) RuleFor(k Kind) KindRule {
+	rule := s.Kinds[k.ID]
+	rule.Magic = maps.Clone(rule.Magic)
+	maps.DeleteFunc(rule.Magic, func(class string, level int) bool {
+		return level == 0 || !slices.Contains(s.Gear, class) || !s.Shows(k, Magic)
+	})
+	return rule
+}
+
+// limitMagic gives every class with a lowest item level for magic items a rule of its own.
+// What is below falls through to the rules for sockets and quality.
+func limitMagic(s Settings, sections []section) {
+	weapons, _ := kindByID(KindWeapons)
+	limits := s.RuleFor(weapons).Magic
+	if len(limits) == 0 {
+		return
+	}
+	for i := range sections {
+		var blocks []block
+		for _, b := range sections[i].blocks {
+			if b.id != LookMagicBuild || b.kind != KindWeapons || b.hide || b.omit {
+				blocks = append(blocks, b)
+				continue
+			}
+			free := slices.DeleteFunc(slices.Clone(s.Gear), func(class string) bool { return limits[class] > 0 })
+			if len(free) > 0 {
+				b.when = []string{equals("Class", free...), "Rarity " + Magic}
+				blocks = append(blocks, b)
+			}
+			for _, class := range s.Gear {
+				if level := limits[class]; level > 0 {
+					b.comment = fmt.Sprintf("magic %s from item level %d", strings.ToLower(class), level)
+					b.when = []string{equals("Class", class), "Rarity " + Magic, fmt.Sprintf("ItemLevel >= %d", level)}
+					blocks = append(blocks, b)
+				}
+			}
+		}
+		sections[i].blocks = blocks
+	}
+}
+
+// belowMagicLimits hide the magic items that have neither a high enough item level, nor sockets or quality.
+func belowMagicLimits(s Settings) []block {
+	var blocks []block
+	weapons, _ := kindByID(KindWeapons)
+	limits := s.RuleFor(weapons).Magic
+	for _, class := range s.Gear {
+		if level := limits[class]; level > 0 {
+			blocks = append(blocks, block{
+				id: levelLook + KindWeapons, hide: true, extra: true,
+				comment: fmt.Sprintf("magic %s: only from item level %d", strings.ToLower(class), level),
+				when:    []string{equals("Class", class), "Rarity " + Magic, fmt.Sprintf("ItemLevel < %d", level)},
+			})
+		}
+	}
+	return blocks
+}
+
 // addChoices puts the rules for the player's choices about kinds between the usual ones.
 func addChoices(s Settings, sections []section) []section {
 	usual := map[string]block{}
@@ -336,7 +410,7 @@ func addChoices(s Settings, sections []section) []section {
 		}
 	}
 	early := levelRules(s)
-	var late []block // after the rules for sockets and quality, which count more than a plain item's rarity
+	late := belowMagicLimits(s) // after the rules for sockets and quality, which count more than a plain item's rarity
 	for _, kind := range Kinds {
 		for _, rarity := range kind.Rarities {
 			shown := s.Shows(kind, rarity)
@@ -351,7 +425,7 @@ func addChoices(s Settings, sections []section) []section {
 					b = own.apply(b)
 					b.id = KindLook(kind.ID, rarity)
 				}
-				b.hide, b.extra = !shown, true
+				b.hide, b.extra, b.kind = !shown, true, kind.ID
 				b.comment = "your choice: " + kind.Name(rarity)
 				b.when = append(slices.Clone(conditions), "Rarity "+rarity)
 				plain := kind.Gear && (rarity == Normal || rarity == Magic && (kind.ID == KindOtherGear || !shown))
@@ -361,7 +435,7 @@ func addChoices(s Settings, sections []section) []section {
 					early = append(early, b)
 				}
 			}
-			if kind.Gear && rarity == Magic && !shown {
+			if kind.Gear && rarity == Magic {
 				omitMagic(sections, kind.ID)
 			}
 		}
@@ -376,7 +450,7 @@ func addChoices(s Settings, sections []section) []section {
 	return slices.Insert(sections, 2, choices) // after single items and currency
 }
 
-// omitMagic leaves out the usual rule that shows magic gear for the build.
+// omitMagic leaves out the usual rule for magic gear of the build, because a choice replaces it.
 func omitMagic(sections []section, kind string) {
 	for _, section := range sections {
 		for i, b := range section.blocks {

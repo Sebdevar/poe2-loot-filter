@@ -73,6 +73,18 @@ func Expectations(s Settings, data *gamedata.Data) []expect.Case {
 				shown = !s.hides(looks[min(defence, len(looks)-1)])
 			}
 			area := max(rule.From, Levels.Min)
+			limit := 0 // of this class, for magic items without sockets or quality
+			if rarity == Magic {
+				limit = s.RuleFor(kind).Magic[data.Items[base].Classes[0]]
+			}
+			if limit > Levels.Min {
+				at(shown, area, max(limit, rule.ItemLevel))
+				at(false, area, limit-1)
+				if rule.ItemLevel < limit {
+					at(!s.hides(LookMagicUseful), area, limit-1, "Quality", "5")
+					at(!s.hides(LookMagicUseful), area, limit-1, "Sockets", "1")
+				}
+			}
 			at(shown, area, Levels.Max)
 			if kind.Gear && (rarity == Normal || rarity == Magic) {
 				improved := s.showsImproved(kind, rarity)
@@ -88,7 +100,7 @@ func Expectations(s Settings, data *gamedata.Data) []expect.Case {
 				at(limited, rule.To+1, Levels.Max)
 			}
 			if rule.ItemLevel > Levels.Min {
-				at(shown, area, rule.ItemLevel)
+				at(shown && rule.ItemLevel >= limit, area, rule.ItemLevel)
 				at(limited, area, rule.ItemLevel-1)
 			}
 		}

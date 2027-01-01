@@ -147,6 +147,8 @@ input[type=search] { width: 100%; padding: 7px 10px; background: var(--stone-up)
 .grid .none { text-align: center; color: var(--dim); }
 .more { grid-column: 1 / -1; padding: 12px 14px; margin-bottom: 6px; background: #1d2022; border-left: 3px solid var(--line); }
 .more .level { display: grid; grid-template-columns: 1fr 76px; gap: 10px; align-items: center; margin-bottom: 6px; }
+.more .magic { margin: 12px 0 0; }
+.more .magic p { margin: 0 0 6px; }
 .more .looks { margin: 10px 0 0; }
 .more .looks .link { display: block; min-height: 0; padding: 2px 0; text-align: left; }
 input[type=number] { width: 100%; padding: 4px 8px; background: var(--stone-up); border: 1px solid var(--edge); border-radius: 3px; }

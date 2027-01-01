@@ -73,7 +73,19 @@ func Samples(s Settings, data *gamedata.Data) []Sample {
 		own, ownKind = usual.boots(s.Defences[0]), KindArmour
 		ofKind(KindArmour, LookUniqueBuild, "Unique", own, Unique)
 	}
-	ofKind(ownKind, LookMagicBuild, "Magic gear", own, Magic)
+	weapons, _ := kindByID(KindWeapons)
+	limits := s.RuleFor(weapons).Magic
+	if len(limits) == 0 || ownKind != KindWeapons {
+		ofKind(ownKind, LookMagicBuild, "Magic gear", own, Magic)
+	} else if len(limits) < len(s.Gear) {
+		free := slices.IndexFunc(s.Gear, func(class string) bool { return limits[class] == 0 })
+		ofKind(KindWeapons, LookMagicBuild, "Magic gear", usual.ofClass(s.Gear[free]), Magic)
+	}
+	for _, class := range s.Gear {
+		if limits[class] > 0 {
+			ofKind(KindWeapons, LookMagicBuild, "Magic "+strings.ToLower(class), usual.ofClass(class), Magic)
+		}
+	}
 	if ownKind == KindWeapons && len(s.Defences) > 0 {
 		ofKind(KindArmour, LookMagicBuild, "Magic armour", usual.boots(s.Defences[0]), Magic)
 	}

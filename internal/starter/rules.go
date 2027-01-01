@@ -71,6 +71,7 @@ func rules(s Settings) []section {
 		}
 	}
 	sections = addChoices(s, sections)
+	limitMagic(s, sections)
 	return slices.DeleteFunc(sections, func(s section) bool { return len(s.blocks) == 0 })
 }
 
