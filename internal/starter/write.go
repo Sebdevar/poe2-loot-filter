@@ -8,13 +8,17 @@ import (
 	"github.com/Sebdevar/poe2-loot-filter/internal/palette"
 )
 
+func (s section) written() []block {
+	return slices.DeleteFunc(slices.Clone(s.blocks), func(b block) bool { return b.omit })
+}
+
 // text writes the section in the game's filter syntax.
 func (s section) text() string {
 	var parts []string
 	if len(s.notes) > 0 {
 		parts = append(parts, "# "+strings.Join(s.notes, "\n# ")+"\n")
 	}
-	for _, b := range s.blocks {
+	for _, b := range s.written() {
 		parts = append(parts, b.text())
 	}
 	return strings.Join(parts, "\n")

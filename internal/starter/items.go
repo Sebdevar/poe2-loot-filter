@@ -50,6 +50,9 @@ func LookName(look string) string {
 	if item, ok := strings.CutPrefix(look, "item:"); ok {
 		return item
 	}
+	if kind, rarity, ok := parseKindLook(look); ok {
+		return RarityNames[rarity] + " " + kind.name()
+	}
 	return LookNames[look]
 }
 

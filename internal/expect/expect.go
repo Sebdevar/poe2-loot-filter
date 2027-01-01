@@ -23,11 +23,12 @@ type Case struct {
 // Check returns a message for every case that the filter gets wrong.
 func Check(cases []Case, text string, data *gamedata.Data) ([]string, error) {
 	var failures []string
+	file := filter.Parse(text)
 	for i, c := range cases {
 		if c.Expect != Show && c.Expect != Hide {
 			return nil, fmt.Errorf("case %d: expect must be Show or Hide", i+1)
 		}
-		got, err := filter.Explain(text, c.Item, data)
+		got, err := file.Explain(c.Item, data)
 		if err != nil {
 			return nil, fmt.Errorf("case %d: %w", i+1, err)
 		}

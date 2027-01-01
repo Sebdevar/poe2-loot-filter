@@ -76,7 +76,11 @@ func (e Explanation) Decider() (Block, bool) {
 
 // Explain simulates which blocks an item hits. It approximates the game, it is not the game.
 func Explain(text string, item Item, data *gamedata.Data) (Explanation, error) {
-	file := Parse(text)
+	return Parse(text).Explain(item, data)
+}
+
+// Explain is the function of the same name, for trying many items without reading the text again.
+func (file File) Explain(item Item, data *gamedata.Data) (Explanation, error) {
 	if len(file.Imports) > 0 {
 		return Explanation{}, errors.New("explain does not follow Import; build one file instead")
 	}

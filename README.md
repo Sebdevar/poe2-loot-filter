@@ -25,7 +25,15 @@ go test ./...                                       # test the tooling
 
 **https://sebdevar.github.io/poe2-loot-filter/** (for computers, not phones)
 
-The filter maker lets anyone pick a build and colours, see typical drops, click one to change how it looks and sounds, treat single items differently, paste an item copied in the game to see which rule decides about it, and download the filter. `site` builds it in `dist/site/`. Every push to `main` runs the checks and, if they pass, publishes it to GitHub Pages. It runs the same Go code as the command line, compiled to WebAssembly, so both give the same filter. Nothing a player chooses leaves their browser: the page may not contact any other site. The page remembers your settings in your browser. A downloaded filter also carries them in its last line, so the page can open it again to change it. **Copy link** gives a link that contains them; opening one never overwrites your own filter without a way back.
+The filter maker shows typical drops as they will look, and has three levels:
+
+- **Basic**: pick your weapons, armour and an accent colour, and turn rings, flasks, charms and the like on or off.
+- **Advanced**: choose which rarities show for each type of item, change text colours, and click any drop to change how it looks and sounds.
+- **Expert**: set area and item levels for each type, hide flasks you have outgrown, treat single items differently, and paste an item copied in the game to see which rule decides about it.
+
+Changes from a higher level keep counting in a lower one, and the page says so.
+
+`site` builds it in `dist/site/`. Every push to `main` runs the checks and, if they pass, publishes it to GitHub Pages. It runs the same Go code as the command line, compiled to WebAssembly, so both give the same filter. Nothing a player chooses leaves their browser: the page may not contact any other site. The page remembers your settings in your browser. A downloaded filter also carries them in its last line, so the page can open it again to change it. **Copy link** gives a link that contains them; opening one never overwrites your own filter without a way back.
 
 ## Skills
 

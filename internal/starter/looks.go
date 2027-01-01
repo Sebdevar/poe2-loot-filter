@@ -189,20 +189,37 @@ func (s style) gameColor() string {
 
 // Looks describes every look the filter has now, with all values filled in, ready to edit.
 func Looks(s Settings) map[string]Change {
-	looks := map[string]Change{}
+	looks, usual := map[string]Change{}, map[string]block{}
 	for _, section := range rules(s) {
 		for _, b := range section.blocks {
-			looks[b.id] = b.describe()
+			if !b.extra {
+				looks[b.id], usual[b.id] = b.describe(), b
+			}
+		}
+	}
+	for _, kind := range Kinds {
+		if kind.Gear {
+			continue
+		}
+		for _, rarity := range kind.Rarities {
+			id := KindLook(kind.ID, rarity)
+			look := usual[SharedLook(id)]
+			look.hide = false // the kind decides
+			own := s.Changes[id].apply(look).describe()
+			show := s.Shows(kind, rarity)
+			own.Show = &show
+			looks[id] = own
 		}
 	}
 	return looks
 }
 
-// BlockLooks gives the look ID of every block in the filter's text, in order.
+// BlockLooks gives the look ID of every block in the filter's text, in order. Rules about
+// levels have none that can be edited.
 func BlockLooks(s Settings) []string {
 	var looks []string
 	for _, section := range rules(s) {
-		for _, b := range section.blocks {
+		for _, b := range section.written() {
 			looks = append(looks, b.id)
 		}
 	}

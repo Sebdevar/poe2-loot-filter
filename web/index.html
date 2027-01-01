@@ -31,8 +31,7 @@
       <label class="chip"><input type="radio" name="ground" value="sand">Sand</label>
     </fieldset>
     <label class="check"><input type="checkbox" id="hidden" checked>Show hidden drops</label>
-    <button type="button" class="link" id="openItems">Change one item</button>
-    <button type="button" class="link" id="openCheck">Check a drop</button>
+    <label class="area" id="area" hidden>As if you are in a level <output></output> area <input type="range" name="area"></label>
   </div>
 </main>
 
@@ -40,7 +39,10 @@
   <form class="choices" id="editor" hidden>
     <button type="button" class="link back">Back to your build</button>
     <h2 tabindex="-1"></h2>
+    <label class="check"><input type="checkbox" name="show"><span id="showLabel"></span></label>
+    <p class="note" id="moreLooks">Colours, size and sound are in Advanced. <button type="button" class="link" name="advanced">Show them</button></p>
     <div class="controls"></div>
+    <button type="button" class="link" id="sharedLook"></button>
     <fieldset class="chips" id="groupItems"><legend>Items in this group</legend></fieldset>
     <button type="button" class="link" id="treat">Treat this item differently</button>
     <button type="button" class="link" name="reset">Reset to the default look</button>
@@ -71,32 +73,54 @@
     </div>
   </form>
   <form class="choices" id="panel">
-    <h2>Your build</h2>
-    <p class="note">This decides what stands out. Everything else has a good default. <button type="button" class="link" id="openFile">Open a filter you made here</button></p>
-    <input type="file" id="filterFile" accept=".filter" hidden>
-    <div class="controls">
-    <fieldset class="chips" id="weapons"><legend>Weapons</legend></fieldset>
-    <fieldset class="chips" id="offHands"><legend>Off-hands</legend></fieldset>
-    <fieldset class="chips" id="defences"><legend>Armour</legend>
-      <p class="note">Pick your goal first, then anything else you would wear.</p>
+    <div class="levels" id="levels" role="radiogroup" aria-label="How much you want to decide">
+      <label><input type="radio" name="level" value="basic">Basic</label>
+      <label><input type="radio" name="level" value="advanced">Advanced</label>
+      <label><input type="radio" name="level" value="expert">Expert</label>
+    </div>
+    <p class="note" data-level="basic">Pick what you use. The rest is decided for you.</p>
+    <p class="note" data-level="advanced">Choose which rarities you want to see, for each type of item.</p>
+    <p class="note" data-level="expert">Click a type to set its levels and looks, or change a single item.</p>
+    <p class="carried" id="carried" hidden><span></span> <button type="button" class="link">See them</button></p>
+
+    <div class="controls" data-level="basic">
+      <fieldset class="chips" id="weapons"><legend>Weapons</legend></fieldset>
+      <fieldset class="chips" id="offHands"><legend>Off-hands</legend></fieldset>
+      <fieldset class="chips" id="defences"><legend>Armour</legend>
+        <p class="note">Pick your goal first, then anything else you would wear.</p>
+      </fieldset>
+      <fieldset class="chips" id="kinds"><legend>Also show</legend>
+        <p class="note">These switches never hide uniques.</p>
+      </fieldset>
+      <fieldset id="accents"><legend>Accent colour</legend>
+        <p class="note">Marks gear for your build with borders and backgrounds.</p>
+        <div class="accents"></div>
+        <div class="warnings" id="accentWarnings" role="status"></div>
+      </fieldset>
+    </div>
+
+    <fieldset data-level="advanced expert"><legend>What to show</legend>
+      <div class="grid" id="grid"></div>
+      <p class="note">Weapons and armour with sockets or quality still show, because you can scrap or improve them.</p>
     </fieldset>
-    <fieldset id="accents"><legend>Accent colour</legend>
-      <p class="note">Marks gear for your build with borders and backgrounds.</p>
-      <div class="accents"></div>
-      <div class="warnings" id="accentWarnings" role="status"></div>
-    </fieldset>
-    <fieldset id="texts"><legend>Text colours</legend>
+    <fieldset id="texts" data-level="advanced"><legend>Text colours</legend>
       <p class="note">Tell you what kind of drop it is. To change one label only, click it instead.</p>
       <div class="texts"></div>
       <div class="warnings" id="textWarnings" role="status"></div>
       <button type="button" class="link" id="resetText">Reset text colours</button>
     </fieldset>
-    <fieldset id="hide"><legend>Hide</legend>
-      <p class="note">Gear with sockets or quality always shows.</p>
+    <fieldset data-level="expert"><legend>Single items</legend>
+      <p class="note">Give one item its own look, move it to another currency group, or hide it.</p>
+      <button type="button" class="side" id="openItems">Change one item</button>
+      <button type="button" class="side" id="openCheck">Check a drop from the game</button>
     </fieldset>
-    <button type="button" class="link" id="startOver">Start over</button>
+
+    <p class="foot">
+      <button type="button" class="link" id="openFile">Open a filter you made here</button>
+      <button type="button" class="link" id="startOver">Start over</button>
+    </p>
+    <input type="file" id="filterFile" accept=".filter" hidden>
     <p class="note about">Not affiliated with Grinding Gear Games. Item data <span id="data"></span> from RePoE (<a href="LICENSE-repoe.txt">license</a>). Fonts: Alegreya (<a href="fonts/OFL.txt">license</a>). The game's font and light differ a little from this page.</p>
-    </div>
   </form>
   <form class="finish" id="finish">
     <p id="summary"></p>

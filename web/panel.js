@@ -13,6 +13,7 @@ export function buildPanel(panel, options) {
   find("#weapons").append(...options.weapons.map((name) => chip("gear", name, name)));
   find("#offHands").append(...options.offHands.map((name) => chip("gear", name, name)));
   find("#defences").append(...options.defences.map(({ id, label }) => chip("defence", id, label)));
+  find("#kinds .note").before(...options.kinds.filter(({ gear }) => !gear).map(({ id, label }) => chip("kind", id, label)));
   find("#accents .accents").append(
     ...options.accents.map(({ name, color }) => element("button", {
       type: "button", className: "swatch", title: capital(name), ariaLabel: capital(name), value: color, style: { background: color },
@@ -21,8 +22,6 @@ export function buildPanel(panel, options) {
   );
   find("#texts .texts").append(...options.text.map(({ id, label }) =>
     element("label", {}, element("input", { type: "color", name: "text", id: `text-${id}` }), label)));
-  find("#hide .note").before(...options.hide.map(({ id, label }) =>
-    element("label", { className: "check" }, element("input", { type: "radio", name: "hide", value: id }), label)));
   find("#data").textContent = options.data;
 }
 
@@ -37,7 +36,24 @@ export function showSettings(panel, options, settings) {
   for (const swatch of panel.querySelectorAll(".swatch")) swatch.ariaPressed = String(swatch.value === theme.accent);
   panel.querySelector("#accent").value = theme.accent;
   for (const { id, color } of options.text) panel.querySelector(`#text-${id}`).value = theme.text[id] ?? color;
-  for (const radio of panel.querySelectorAll("[name=hide]")) radio.checked = radio.value === settings.hide;
+}
+
+const LEVELS = ["basic", "advanced", "expert"];
+
+/** Shows only the controls of one level, and says when a later one has changes too. */
+export function showLevel(panel, level, beyond) {
+  for (const radio of panel.querySelectorAll("[name=level]")) radio.checked = radio.value === level;
+  for (const part of panel.querySelectorAll("[data-level]")) part.hidden = !part.dataset.level.split(" ").includes(level);
+  const carried = panel.querySelector("#carried");
+  carried.hidden = LEVELS.indexOf(beyond) <= LEVELS.indexOf(level);
+  if (carried.hidden) return;
+  carried.querySelector("span").textContent = `You also made changes in ${capital(beyond)}. They still count.`;
+  carried.querySelector("button").value = beyond;
+}
+
+/** Shows which types of item have anything to see, apart from uniques. */
+export function showKinds(panel, kinds) {
+  for (const box of panel.querySelectorAll("[name=kind]")) box.checked = kinds[box.value].any;
 }
 
 /** Shows what the engine says about the colours. */

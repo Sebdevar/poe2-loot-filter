@@ -1,7 +1,10 @@
 // Remembers settings in this browser, and packs them into links. Nothing is sent anywhere.
 
-const CURRENT = "settings";
-const KEPT = "kept"; // the player's own settings, while they look at others
+// Other pages on the same site share this storage, so the names must be ours alone.
+const PREFIX = "poe2-loot-filter:";
+const CURRENT = `${PREFIX}settings`;
+const KEPT = `${PREFIX}kept`; // the player's own settings, while they look at others
+const LEVEL = `${PREFIX}level`; // of the page, which is no part of a filter
 const LINK = "#s=";
 const MAX_LINK = 20000; // far more than real settings need
 
@@ -22,7 +25,24 @@ function write(key, value) {
   }
 }
 
-export const loadSettings = () => read(CURRENT);
+/** Moves what the first version saved under names that any page could use. */
+function adoptOldNames() {
+  const old = read("settings");
+  if (read(CURRENT) || !Array.isArray(old?.gear) || !old.theme) return; // nothing there, or not ours
+  write(CURRENT, old);
+  const kept = read("kept");
+  if (kept?.settings) write(KEPT, kept);
+  if (!same(read(CURRENT), old)) return; // the browser refused to save it
+  write("settings", null);
+  if (kept?.settings) write("kept", null);
+}
+
+export function loadSettings() {
+  adoptOldNames();
+  return read(CURRENT);
+}
+export const loadLevel = () => read(LEVEL) ?? "basic";
+export const saveLevel = (level) => write(LEVEL, level);
 export const saveSettings = (settings) => write(CURRENT, settings);
 
 const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);

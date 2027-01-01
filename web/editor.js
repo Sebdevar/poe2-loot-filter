@@ -22,7 +22,6 @@ export function buildEditor(editor, { size, solid, sound, volume, beams, icons }
   const sounds = [];
   for (let id = sound.min; id <= sound.max; id++) sounds.push({ id, label: id === 0 ? "Silent" : `Sound ${id}` });
   editor.querySelector(".controls").append(
-    element("label", { className: "check" }, element("input", { type: "checkbox", name: "show" }), "Show these drops"),
     element("div", { className: "warnings", role: "status" }),
     element("fieldset", { name: "looks" }, element("legend", {}, "Label"),
       row("Text", color("text")),
@@ -39,23 +38,35 @@ export function buildEditor(editor, { size, solid, sound, volume, beams, icons }
   );
 }
 
-/** Makes the editor show one look. Item is its item, if it belongs to a single one. */
-export function showLook(editor, { title, values, changed, warnings, items }, item, playable) {
+/**
+ * Makes the editor show one look. Item is its item, if it belongs to a single one. Show says
+ * what the checkbox is about; without it, other controls decide what shows.
+ */
+export function showLook(editor, { title, values, changed, warnings, items, shared }, { item, playable, show, level }) {
   const controls = editor.elements;
   editor.querySelector("h2").textContent = title;
   for (const [name, value] of Object.entries(values)) {
-    if (name === "show") controls.show.checked = value;
-    else controls[name].value = value;
+    if (name !== "show") controls[name].value = value;
   }
   controls.solidValue.value = `${values.solid}%`;
   controls.sizeValue.value = values.size;
   controls.volumeValue.value = values.volume;
-  controls.looks.disabled = controls.arrival.disabled = !values.show;
+  const visible = show?.checked ?? true;
+  controls.show.checked = visible;
+  controls.show.parentElement.hidden = !show;
+  editor.querySelector("#showLabel").textContent = show?.label ?? "";
+  const basic = level === "basic";
+  editor.querySelector("#moreLooks").hidden = !basic;
+  editor.querySelector(".controls").hidden = controls.reset.hidden = basic;
+  const all = editor.querySelector("#sharedLook");
+  all.hidden = basic || !shared;
+  if (shared) Object.assign(all, { value: shared.id, textContent: `Change all of these at once: ${shared.label}` });
+  controls.looks.disabled = controls.arrival.disabled = !visible;
   controls.volume.disabled = values.sound === 0;
   if (controls.listen) controls.listen.disabled = !playable.includes(values.sound);
   controls.reset.disabled = !changed;
   const group = editor.querySelector("#groupItems");
-  group.hidden = !items;
+  group.hidden = !items || level !== "expert";
   for (const chip of group.querySelectorAll(".chip")) chip.remove();
   group.append(...(items ?? []).map(itemChip));
   editor.querySelector("#treat").hidden = !item;

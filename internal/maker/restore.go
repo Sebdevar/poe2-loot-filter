@@ -3,6 +3,7 @@ package maker
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/Sebdevar/poe2-loot-filter/internal/palette"
@@ -24,7 +25,8 @@ func (m Maker) Restore(saved []byte) (starter.Settings, error) {
 	return s, nil
 }
 
-// fill replaces every explicit null, so the page can rely on lists and maps.
+// fill replaces every explicit null, so the page can rely on lists and maps,
+// and leaves out rules that say nothing.
 func fill(s *starter.Settings) {
 	if s.Gear == nil {
 		s.Gear = []string{}
@@ -41,6 +43,10 @@ func fill(s *starter.Settings) {
 	if s.Items == nil {
 		s.Items = map[string]string{}
 	}
+	if s.Kinds == nil {
+		s.Kinds = map[string]starter.KindRule{}
+	}
+	maps.DeleteFunc(s.Kinds, func(_ string, rule starter.KindRule) bool { return len(rule.Show) == 0 && !rule.HasLevels() })
 }
 
 // updateItems follows items that a patch renamed, and forgets those that are gone.

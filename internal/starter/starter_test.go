@@ -91,6 +91,11 @@ func TestCreateRefusesBadSettings(t *testing.T) {
 		"unknown look":     func(s *Settings) { s.Changes = map[string]Change{"mud": {}} },
 		"huge size":        func(s *Settings) { n := 99; s.Changes = map[string]Change{LookRare: {Size: &n}} },
 		"unknown beam":     func(s *Settings) { b := "x"; s.Changes = map[string]Change{LookRare: {Beam: &b}} },
+		"unknown kind":     func(s *Settings) { s.Kinds = map[string]KindRule{"Hats": {}} },
+		"rare flask":       func(s *Settings) { s.Kinds = map[string]KindRule{"Life Flasks": {Show: map[string]bool{Rare: true}}} },
+		"level too high":   func(s *Settings) { s.Kinds = map[string]KindRule{"Rings": {From: 101}} },
+		"outgrown ring":    func(s *Settings) { s.Kinds = map[string]KindRule{"Rings": {Outgrown: true}} },
+		"look of a kind":   func(s *Settings) { s.Changes = map[string]Change{KindLook("Life Flasks", Rare): {}} },
 		"unknown text":     func(s *Settings) { s.Theme.Text = map[string]palette.Color{"mud": {}} },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -190,7 +195,7 @@ func TestSamplesHaveTheirLook(t *testing.T) {
 	}
 	parsed := filter.Parse(text).Blocks
 	for _, section := range rules(s) {
-		for _, b := range section.blocks {
+		for _, b := range section.written() {
 			blocks[parsed[len(blocks)].Line] = b.id
 		}
 	}
@@ -281,8 +286,8 @@ func TestSingleItems(t *testing.T) {
 		}
 	}
 	for _, look := range []string{LookValuable, LookRareJewellery, LookOther, ItemLook("Exalted Orb"), ItemLook("Scroll of Wisdom")} {
-		if seen[look] != 1 {
-			t.Errorf("%s: %d samples", look, seen[look])
+		if seen[look] == 0 {
+			t.Errorf("no sample for %s", look)
 		}
 	}
 }

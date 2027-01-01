@@ -18,6 +18,9 @@ func TestRestoreGivesBackEverything(t *testing.T) {
 	s.Theme.Text["rare"] = palette.Color{R: 255}
 	s.Items = map[string]string{"Chaos Orb": starter.LookJackpot, "Gold": starter.TreatOwn}
 	s.Changes = map[string]starter.Change{starter.LookRare: {Size: &size}, starter.ItemLook("Gold"): {Size: &size}}
+	s.Kinds["Rings"] = starter.KindRule{Show: map[string]bool{starter.Normal: false}, From: 3, To: 80, ItemLevel: 2}
+	s.Kinds["Life Flasks"] = starter.KindRule{Outgrown: true}
+	s.Changes[starter.KindLook("Rings", starter.Rare)] = starter.Change{Size: &size}
 	raw, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +33,7 @@ func TestRestoreGivesBackEverything(t *testing.T) {
 
 func TestRestoreFillsGaps(t *testing.T) {
 	m, _ := open(t)
-	for _, saved := range []string{`{}`, `{"gear": null, "defences": null, "theme": {"text": null}, "changes": null, "items": null}`} {
+	for _, saved := range []string{`{}`, `{"gear": null, "defences": null, "theme": {"text": null}, "changes": null, "items": null, "kinds": null}`, `{"kinds": {"Rings": {"from": 0, "show": {}}}}`} {
 		got, err := m.Restore([]byte(saved))
 		if err != nil || !reflect.DeepEqual(got, m.Options().Start) {
 			t.Errorf("%s: got %+v, %v", saved, got, err)
@@ -67,7 +70,8 @@ func TestRestoreRefusesNonsense(t *testing.T) {
 	for _, saved := range []string{
 		``, `null1`, `[]`, `{"gear": ["Flails"]}`, `{"hide": "all"}`, `{"theme": {"accent": "red;}"}}`,
 		`{"changes": {"mud": {}}}`, `{"changes": {"rare": {"size": 900}}}`, `{"items": {"Gold": "eat"}}`,
-		`{"icon": "Star\nHide"}`,
+		`{"icon": "Star\nHide"}`, `{"kinds": {"Hats": {"from": 2}}}`, `{"kinds": {"Rings": {"from": 900}}}`,
+		`{"kinds": {"Charms": {"show": {"Rare": true}}}}`, `{"changes": {"kind:Rings:Rare\nHide": {}}}`,
 	} {
 		if _, err := m.Restore([]byte(saved)); err == nil {
 			t.Errorf("%s: accepted", saved)

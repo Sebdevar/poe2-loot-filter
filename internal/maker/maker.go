@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
@@ -35,7 +36,9 @@ type Options struct {
 	Weapons    []string         `json:"weapons"`
 	OffHands   []string         `json:"offHands"`
 	Defences   []Choice         `json:"defences"`
-	Hide       []Choice         `json:"hide"`
+	Rarities   []Choice         `json:"rarities"`
+	Kinds      []starter.Kind   `json:"kinds"`
+	Levels     starter.Range    `json:"levels"` // for areas and items
 	Accents    []theme.Accent   `json:"accents"`
 	Text       []theme.TextKind `json:"text"`
 	Start      starter.Settings `json:"start"`
@@ -60,12 +63,15 @@ type Look struct {
 	Values   starter.Change `json:"values"`
 	Changed  bool           `json:"changed"`
 	Warnings []string       `json:"warnings"`
-	Items    []string       `json:"items"` // for currency groups, what is in it
+	Items    []string       `json:"items"`  // for currency groups, what is in it
+	Shared   *Choice        `json:"shared"` // the look this one starts from, if several kinds of item share it
 }
 
 // Drop is one label in the preview.
 type Drop struct {
-	Look    string     `json:"look"`
+	Look    string     `json:"look"` // the one to edit
+	Kind    string     `json:"kind"` // with the rarity, what decides whether it shows; empty if the look does
+	Rarity  string     `json:"rarity"`
 	Name    string     `json:"name"`
 	Group   string     `json:"group"`
 	Caption string     `json:"caption"`
@@ -82,6 +88,40 @@ type Preview struct {
 	Treatments map[string]string `json:"treatments"` // of single items, unless there is nothing special
 	Changed    []string          `json:"changed"`    // the items that the player treats differently
 	Missing    string            `json:"missing"`    // what to choose before downloading, if anything
+
+	Kinds      map[string]KindState `json:"kinds"`
+	UsesLevels bool                 `json:"usesLevels"` // the area level matters
+	Beyond     string               `json:"beyond"`     // the simplest level of the page that shows all changes, or empty for Basic
+}
+
+// PreviewRequest is the settings of a filter, and where the drops are.
+type PreviewRequest struct {
+	Settings  starter.Settings `json:"settings"`
+	AreaLevel int              `json:"areaLevel"`
+}
+
+// KindState is what the filter does with one kind of item.
+type KindState struct {
+	Show    map[string]bool   `json:"show"`  // by rarity
+	Names   map[string]string `json:"names"` // what each rarity of it is called, like "rare rings"
+	Looks   []KindLook        `json:"looks"` // to edit
+	Any     bool              `json:"any"`   // shows something besides uniques
+	Warning string            `json:"warning"`
+}
+
+// KindLook is a look that one rarity of a kind has.
+type KindLook struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	Rarity string `json:"rarity"`
+}
+
+// ChooseRequest shows or hides rarities of some kinds of item. No rarities means all but uniques.
+type ChooseRequest struct {
+	Settings starter.Settings `json:"settings"`
+	Kinds    []string         `json:"kinds"`
+	Rarities []string         `json:"rarities"`
+	Show     bool             `json:"show"`
 }
 
 // Found is an item that matches a search.
@@ -94,12 +134,6 @@ type Found struct {
 type File struct {
 	Name string `json:"name"`
 	Text string `json:"text"`
-}
-
-var hideLabels = map[string]string{
-	starter.HideNothing:          "Nothing",
-	starter.HideWhite:            "Plain white gear",
-	starter.HideWhiteAndOffBuild: "Plain white gear, and plain magic gear for other builds",
 }
 
 var beamLabels = map[string]string{
@@ -119,11 +153,12 @@ var treatmentLabels = map[string]string{
 func (m Maker) Options() Options {
 	options := Options{
 		Weapons: starter.Weapons, OffHands: starter.OffHands, Accents: theme.Accents, Text: theme.TextKinds,
-		Data: m.data.Version,
+		Data: m.data.Version, Kinds: starter.Kinds, Levels: starter.Levels,
 		Start: starter.Settings{
 			Name: "my-filter", Gear: []string{}, Defences: []string{}, Hide: starter.HideWhiteAndOffBuild,
 			Icon: "Diamond", Theme: theme.Theme{Accent: theme.Accents[0].Color, Text: map[string]palette.Color{}},
 			Changes: map[string]starter.Change{}, Items: map[string]string{},
+			Kinds: map[string]starter.KindRule{},
 		},
 		Editor: Editor{
 			Size: starter.Sizes, Solid: starter.Solids, Sound: starter.Sounds, Volume: starter.Volumes,
@@ -147,21 +182,25 @@ func (m Maker) Options() Options {
 		words := strings.ReplaceAll(strings.ReplaceAll(id, "-", " "), "+", " and ")
 		options.Defences = append(options.Defences, Choice{id, capital(words)})
 	}
-	for i := len(starter.HideLevels) - 1; i >= 0; i-- { // the safest first
-		id := starter.HideLevels[i]
-		options.Hide = append(options.Hide, Choice{id, hideLabels[id]})
+	for _, id := range starter.Rarities {
+		options.Rarities = append(options.Rarities, Choice{id, starter.RarityNames[id]})
 	}
 	return options
 }
 
 // Preview runs typical drops through the filter that these settings give.
-func (m Maker) Preview(s starter.Settings) (Preview, error) {
+func (m Maker) Preview(request PreviewRequest) (Preview, error) {
+	s := request.Settings
 	text, err := starter.Text(s)
 	if err != nil {
 		return Preview{}, err
 	}
-	preview := Preview{Looks: looks(s), Warnings: s.Theme.Warnings()}
-	preview.Summary = summary(preview.Looks)
+	preview := Preview{Looks: looks(s), Warnings: s.Theme.Warnings(), Kinds: map[string]KindState{}, Beyond: beyond(s)}
+	preview.Summary = summary(s, preview.Looks)
+	for _, kind := range starter.Kinds {
+		preview.Kinds[kind.ID] = kindState(s, kind, preview.Looks)
+		preview.UsesLevels = preview.UsesLevels || s.Kinds[kind.ID].HasLevels()
+	}
 	preview.Changed, preview.Treatments = s.ChangedItems(), map[string]string{}
 	for _, items := range append(slices.Collect(maps.Values(s.GroupItems())), preview.Changed) {
 		for _, name := range items {
@@ -171,8 +210,11 @@ func (m Maker) Preview(s starter.Settings) (Preview, error) {
 	if err := s.CheckComplete(); err != nil {
 		preview.Missing = capital(err.Error()) + "."
 	}
+	file, level := filter.Parse(text), strconv.Itoa(request.AreaLevel)
 	for _, sample := range starter.Samples(s, m.data) {
-		got, err := filter.Explain(text, sample.Item, m.data)
+		item := maps.Clone(sample.Item)
+		item["AreaLevel"], item["ItemLevel"] = level, level // items drop with about the level of the area
+		got, err := file.Explain(item, m.data)
 		if err != nil {
 			return Preview{}, err
 		}
@@ -182,7 +224,8 @@ func (m Maker) Preview(s starter.Settings) (Preview, error) {
 		}
 		class := m.data.Items[sample.Item["BaseType"]].Classes[0]
 		preview.Drops = append(preview.Drops, Drop{
-			Look: sample.Look, Name: name, Group: sample.Group, Caption: sample.Caption, Hidden: got.Result() == "Hide",
+			Look: editable(sample.Look, sample.Kind, sample.Item["Rarity"]), Kind: sample.Kind, Rarity: sample.Item["Rarity"],
+			Name: name, Group: sample.Group, Caption: sample.Caption, Hidden: got.Result() == "Hide",
 			Label: look.Of(got.Styles, sample.Item["Rarity"], class),
 		})
 	}
@@ -193,7 +236,7 @@ func looks(s starter.Settings) map[string]Look {
 	described, groups := map[string]Look{}, s.GroupItems()
 	for id, values := range starter.Looks(s) {
 		_, changed := s.Changes[id]
-		described[id] = Look{starter.LookName(id), values, changed, lookWarnings(s, id, values), groups[id]}
+		described[id] = Look{starter.LookName(id), values, changed, lookWarnings(s, id, values), groups[id], shared(id)}
 	}
 	return described
 }
@@ -204,7 +247,7 @@ var grounds = []palette.Color{{R: 60, G: 50, B: 35}, {R: 140, G: 115, B: 78}}
 func lookWarnings(s starter.Settings, id string, look starter.Change) []string {
 	if !*look.Show {
 		item, _ := strings.CutPrefix(id, "item:")
-		if id == starter.LookPlainMagic || id == starter.LookPlainWhite || s.Items[item] == starter.TreatHide {
+		if id == starter.LookPlainMagic || id == starter.LookPlainWhite || starter.SharedLook(id) != "" || s.Items[item] == starter.TreatHide {
 			return nil // hidden on purpose
 		}
 		return []string{"You will not see these at all. Making them small is safer."}
@@ -218,10 +261,69 @@ func lookWarnings(s starter.Settings, id string, look starter.Change) []string {
 	return nil
 }
 
-func summary(looks map[string]Look) string {
+// editable is the look to change for a drop. Kinds that are not gear each have their own.
+func editable(look, kind, rarity string) string {
+	if own := starter.KindLook(kind, rarity); starter.SharedLook(own) != "" {
+		return own
+	}
+	return look
+}
+
+func shared(look string) *Choice {
+	if id := starter.SharedLook(look); id != "" {
+		return &Choice{id, starter.LookName(id)}
+	}
+	return nil
+}
+
+func kindState(s starter.Settings, kind starter.Kind, looks map[string]Look) KindState {
+	state := KindState{Show: map[string]bool{}, Names: map[string]string{}, Any: s.ShowsAny(kind)}
+	for _, rarity := range kind.Rarities {
+		state.Show[rarity], state.Names[rarity] = s.Shows(kind, rarity), kind.Name(rarity)
+		for _, id := range s.LooksOf(kind, rarity) {
+			if look, ok := looks[id]; ok { // the build may have none yet
+				state.Looks = append(state.Looks, KindLook{id, look.Title, rarity})
+			}
+		}
+	}
+	if rule := s.Kinds[kind.ID]; rule.Impossible() {
+		state.Warning = fmt.Sprintf("Only uniques show: no area is both level %d or higher and level %d or lower.", rule.From, rule.To)
+	}
+	return state
+}
+
+// The levels of the page that show more than Basic does.
+const (
+	levelAdvanced = "advanced"
+	levelExpert   = "expert"
+)
+
+// beyond is the simplest level of the page where the player can see everything they changed.
+func beyond(s starter.Settings) string {
+	needs := ""
+	if len(s.Theme.Text) > 0 || len(s.Changes) > 0 {
+		needs = levelAdvanced
+	}
+	for _, kind := range starter.Kinds {
+		rule := s.Kinds[kind.ID]
+		if rule.HasLevels() {
+			return levelExpert
+		}
+		// Basic can only turn a kind on or off, and has no switch for gear.
+		if len(rule.Show) > 0 && (kind.Gear || s.ShowsAny(kind) || !s.Shows(kind, starter.Unique)) {
+			needs = levelAdvanced
+		}
+	}
+	if len(s.ChangedItems()) > 0 {
+		return levelExpert
+	}
+	return needs
+}
+
+func summary(s starter.Settings, looks map[string]Look) string {
 	var hidden []string
 	for id, look := range looks {
-		if *look.Values.Show {
+		if *look.Values.Show || starter.OnlyInKinds(id) {
 			continue
 		}
 		title := look.Title
@@ -230,10 +332,16 @@ func summary(looks map[string]Look) string {
 		}
 		hidden = append(hidden, title)
 	}
+	slices.Sort(hidden)
+	hidden = append(s.Hidden(), hidden...)
+	for _, kind := range starter.Kinds {
+		if s.Kinds[kind.ID].HasLevels() {
+			hidden = append(hidden, "some "+strings.ToLower(kind.Label)+", by level")
+		}
+	}
 	if len(hidden) == 0 {
 		return "Hides nothing."
 	}
-	slices.Sort(hidden)
 	return "Hides: " + strings.Join(hidden, "; ") + ". Shows everything else."
 }
 
@@ -267,7 +375,7 @@ func (m Maker) Download(s starter.Settings) (File, error) {
 	return File{Name: s.Name + ".filter", Text: text}, nil
 }
 
-// Call runs a request by name. Its input is JSON: the settings, a text, or a CheckRequest. The answer is JSON too:
+// Call runs a request by name. Its input is JSON: the settings, a text, or one of the Request types. The answer is JSON too:
 // {"value": ...} or {"error": "..."}.
 func (m Maker) Call(name, input string) string {
 	value, err := m.call(name, input)
@@ -283,40 +391,34 @@ func (m Maker) Call(name, input string) string {
 }
 
 func (m Maker) call(name, input string) (any, error) {
-	if name == "options" {
-		return m.Options(), nil
-	}
-	if name == "restore" {
-		return m.Restore([]byte(input))
-	}
-	if name == "search" || name == "reopen" {
-		var text string
-		if err := json.Unmarshal([]byte(input), &text); err != nil {
-			return nil, fmt.Errorf("reading the text: %w", err)
-		}
-		if name == "reopen" {
-			return m.Reopen(text)
-		}
-		return m.Search(text), nil
-	}
-	if name == "check" {
-		var request CheckRequest
-		if err := json.Unmarshal([]byte(input), &request); err != nil {
-			return nil, fmt.Errorf("reading the item: %w", err)
-		}
-		return m.Check(request)
-	}
-	var s starter.Settings
-	if err := json.Unmarshal([]byte(input), &s); err != nil {
-		return nil, fmt.Errorf("reading the settings: %w", err)
-	}
 	switch name {
+	case "options":
+		return m.Options(), nil
+	case "restore":
+		return m.Restore([]byte(input))
+	case "search":
+		return ask(input, func(text string) ([]Found, error) { return m.Search(text), nil })
+	case "reopen":
+		return ask(input, m.Reopen)
+	case "check":
+		return ask(input, m.Check)
 	case "preview":
-		return m.Preview(s)
+		return ask(input, m.Preview)
+	case "choose":
+		return ask(input, func(r ChooseRequest) (starter.Settings, error) { return r.Settings.Choose(r.Kinds, r.Rarities, r.Show) })
 	case "download":
-		return m.Download(s)
+		return ask(input, m.Download)
 	}
 	return nil, errors.New("unknown request " + name)
+}
+
+// ask reads the input and hands it to the function that answers.
+func ask[Request, Answer any](input string, answer func(Request) (Answer, error)) (any, error) {
+	var request Request
+	if err := json.Unmarshal([]byte(input), &request); err != nil {
+		return nil, fmt.Errorf("reading the request: %w", err)
+	}
+	return answer(request)
 }
 
 func capital(text string) string { return strings.ToUpper(text[:1]) + text[1:] }

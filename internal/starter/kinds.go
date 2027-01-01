@@ -1,0 +1,461 @@
+package starter
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/Sebdevar/poe2-loot-filter/internal/gamedata"
+)
+
+// The rarities of an item, in the game's words.
+const (
+	Normal = "Normal"
+	Magic  = "Magic"
+	Rare   = "Rare"
+	Unique = "Unique"
+)
+
+// Rarities are all of them, from worst to best.
+var Rarities = []string{Normal, Magic, Rare, Unique}
+
+// RarityNames are the words players use.
+var RarityNames = map[string]string{Normal: "White", Magic: "Magic", Rare: "Rare", Unique: "Unique"}
+
+// Kind is a type of item whose rarities and levels a player can choose.
+type Kind struct {
+	ID       string   `json:"id"`
+	Label    string   `json:"label"`
+	Group    string   `json:"group"`
+	Rarities []string `json:"rarities"` // the ones that exist
+	Gear     bool     `json:"gear"`     // weapons and armour, which the build decides about
+	Outgrows bool     `json:"outgrows"` // has weaker and better versions, such as flasks
+}
+
+// The kinds that are not simply one class of items.
+const (
+	KindWeapons   = "weapons"
+	KindArmour    = "armour"
+	KindOtherGear = "other-gear"
+)
+
+// The groups of kinds, which are also groups in the preview.
+const (
+	GroupBuild  = "For your build"
+	GroupAny    = "Any build can use these"
+	GroupOthers = "For other builds"
+)
+
+// Kinds are all the kinds. The ID of most is their class.
+// Flasks and charms are never rare. Whether white jewels exist is not confirmed, so they stay visible.
+var Kinds = []Kind{
+	{ID: KindWeapons, Label: "Weapons", Group: GroupBuild, Rarities: Rarities, Gear: true},
+	{ID: KindArmour, Label: "Armour", Group: GroupBuild, Rarities: Rarities, Gear: true},
+	{ID: "Rings", Label: "Rings", Group: GroupAny, Rarities: Rarities},
+	{ID: "Amulets", Label: "Amulets", Group: GroupAny, Rarities: Rarities},
+	{ID: "Belts", Label: "Belts", Group: GroupAny, Rarities: Rarities},
+	{ID: "Jewels", Label: "Jewels", Group: GroupAny, Rarities: []string{Magic, Rare, Unique}},
+	{ID: "Life Flasks", Label: "Life flasks", Group: GroupAny, Rarities: []string{Normal, Magic, Unique}, Outgrows: true},
+	{ID: "Mana Flasks", Label: "Mana flasks", Group: GroupAny, Rarities: []string{Normal, Magic, Unique}, Outgrows: true},
+	{ID: "Charms", Label: "Charms", Group: GroupAny, Rarities: []string{Normal, Magic, Unique}},
+	{ID: KindOtherGear, Label: "All other gear", Group: GroupOthers, Rarities: Rarities, Gear: true},
+}
+
+func kindByID(id string) (Kind, bool) {
+	i := slices.IndexFunc(Kinds, func(k Kind) bool { return k.ID == id })
+	if i < 0 {
+		return Kind{}, false
+	}
+	return Kinds[i], true
+}
+
+// KindRule is what a player chose for one kind. Zero values keep the default.
+type KindRule struct {
+	Show      map[string]bool `json:"show,omitempty"`      // by rarity
+	From      int             `json:"from,omitempty"`      // the lowest area level where it shows
+	To        int             `json:"to,omitempty"`        // the highest one
+	ItemLevel int             `json:"itemLevel,omitempty"` // the lowest item level that shows
+	Outgrown  bool            `json:"outgrown,omitempty"`  // hide versions that are too weak by now
+}
+
+// Levels are the choices for the levels in a KindRule.
+var Levels = Range{1, 100}
+
+// HasLevels reports whether the area or the item level matters. That never hides a unique.
+func (r KindRule) HasLevels() bool { return r.From > 0 || r.To > 0 || r.ItemLevel > 0 || r.Outgrown }
+
+// Impossible reports whether no area level is both high and low enough.
+func (r KindRule) Impossible() bool { return r.To > 0 && r.From > r.To }
+
+func (s Settings) checkKinds() error {
+	for id, rule := range s.Kinds {
+		kind, ok := kindByID(id)
+		if !ok {
+			return fmt.Errorf("unknown kind of item %q", id)
+		}
+		for rarity := range rule.Show {
+			if !slices.Contains(kind.Rarities, rarity) {
+				return fmt.Errorf("%s cannot be %q", kind.Label, rarity)
+			}
+		}
+		for _, level := range []int{rule.From, rule.To, rule.ItemLevel} {
+			if level != 0 && (level < Levels.Min || level > Levels.Max) {
+				return fmt.Errorf("levels must be from %d to %d", Levels.Min, Levels.Max)
+			}
+		}
+		if rule.Outgrown && !kind.Outgrows {
+			return fmt.Errorf("%s have no weaker versions", kind.Label)
+		}
+	}
+	return nil
+}
+
+// KindLook is the look ID of one rarity of one kind, for kinds that are not gear.
+// It starts as the look that several kinds share, and can be changed on its own.
+func KindLook(kind, rarity string) string { return "kind:" + kind + ":" + rarity }
+
+// parseKindLook is the reverse of KindLook.
+func parseKindLook(look string) (kind Kind, rarity string, ok bool) {
+	parts := strings.Split(look, ":")
+	if len(parts) != 3 || parts[0] != "kind" {
+		return Kind{}, "", false
+	}
+	kind, known := kindByID(parts[1])
+	return kind, parts[2], known && !kind.Gear && slices.Contains(kind.Rarities, parts[2])
+}
+
+// SharedLook is the look that a KindLook starts from, or empty for any other look.
+func SharedLook(look string) string {
+	if kind, rarity, ok := parseKindLook(look); ok {
+		return kind.looks(rarity, 1)[0]
+	}
+	return ""
+}
+
+// looks are the looks that the rarity has without any choice of the player. Only rare
+// armour has more than one: the first of the build's defences is the goal.
+func (k Kind) looks(rarity string, defences int) []string {
+	switch k.ID {
+	case KindWeapons:
+		return []string{map[string]string{Normal: LookPlainWhite, Magic: LookMagicBuild, Rare: LookRareWeapon, Unique: LookUniqueBuild}[rarity]}
+	case KindArmour:
+		if rarity == Rare {
+			looks := []string{LookRareGoal}
+			for range defences - 1 {
+				looks = append(looks, LookRareFine)
+			}
+			return looks
+		}
+		return []string{map[string]string{Normal: LookPlainWhite, Magic: LookMagicBuild, Unique: LookUniqueBuild}[rarity]}
+	case KindOtherGear:
+		return []string{map[string]string{Normal: LookPlainWhite, Magic: LookPlainMagic, Rare: LookRare, Unique: LookUnique}[rarity]}
+	}
+	return []string{map[string]string{Normal: LookOther, Magic: LookMagic, Rare: LookRareJewellery, Unique: LookUnique}[rarity]}
+}
+
+// LooksOf lists the looks to edit for a rarity of a kind.
+func (s Settings) LooksOf(k Kind, rarity string) []string {
+	if !k.Gear {
+		return []string{KindLook(k.ID, rarity)}
+	}
+	return slices.Compact(k.looks(rarity, len(s.Defences)))
+}
+
+// shownByDefault is what happens to a rarity of a kind without a choice of its own.
+func (s Settings) shownByDefault(k Kind, rarity string) bool {
+	return !slices.ContainsFunc(k.looks(rarity, len(s.Defences)), s.hides)
+}
+
+// Shows reports whether the player sees a rarity of a kind. Levels can still hide some.
+func (s Settings) Shows(k Kind, rarity string) bool {
+	if show, chosen := s.Kinds[k.ID].Show[rarity]; chosen {
+		return show
+	}
+	return s.shownByDefault(k, rarity)
+}
+
+// differs reports whether the player's choice changes anything for a rarity of a kind.
+func (s Settings) differs(k Kind, rarity string) bool {
+	show, chosen := s.Kinds[k.ID].Show[rarity]
+	return chosen && slices.ContainsFunc(k.looks(rarity, len(s.Defences)), func(look string) bool { return s.hides(look) == show })
+}
+
+// ShowsAny reports whether the player sees any rarity of a kind, apart from uniques.
+func (s Settings) ShowsAny(k Kind) bool {
+	return slices.ContainsFunc(k.Rarities, func(rarity string) bool { return rarity != Unique && s.Shows(k, rarity) })
+}
+
+// Choose shows or hides rarities of some kinds. No rarities means all but uniques,
+// because hiding those must be a choice of its own.
+func (s Settings) Choose(kinds, rarities []string, show bool) (Settings, error) {
+	s.Kinds, s.Changes = maps.Clone(s.Kinds), maps.Clone(s.Changes)
+	if s.Kinds == nil {
+		s.Kinds = map[string]KindRule{}
+	}
+	for _, id := range kinds {
+		kind, ok := kindByID(id)
+		if !ok {
+			return s, fmt.Errorf("unknown kind of item %q", id)
+		}
+		rule := s.Kinds[id]
+		rule.Show = maps.Clone(rule.Show)
+		if rule.Show == nil {
+			rule.Show = map[string]bool{}
+		}
+		for _, rarity := range kind.Rarities {
+			if !slices.Contains(rarities, rarity) && (len(rarities) > 0 || rarity == Unique) {
+				continue
+			}
+			s.forgetShow(kind, rarity)
+			if show == s.shownByDefault(kind, rarity) {
+				delete(rule.Show, rarity)
+			} else {
+				rule.Show[rarity] = show
+			}
+		}
+		if len(rule.Show) == 0 && !rule.HasLevels() {
+			delete(s.Kinds, id)
+		} else {
+			s.Kinds[id] = rule
+		}
+	}
+	return s, nil
+}
+
+// forgetShow removes an older choice about looks that only rare gear of this kind has.
+// The new choice replaces it.
+func (s Settings) forgetShow(k Kind, rarity string) {
+	if !k.Gear || rarity != Rare {
+		return
+	}
+	for _, look := range k.looks(rarity, len(Defences)) {
+		if change, ok := s.Changes[look]; ok {
+			change.Show = nil
+			s.Changes[look] = change
+			if change == (Change{}) {
+				delete(s.Changes, look)
+			}
+		}
+	}
+}
+
+// KindOf is the kind that an item belongs to for this build, if any.
+func (s Settings) KindOf(item gamedata.Item) (Kind, bool) {
+	class, id := item.Classes[0], ""
+	switch {
+	case slices.Contains(armourClasses, class):
+		id = KindOtherGear
+		if slices.Contains(s.Defences, defence(item)) {
+			id = KindArmour
+		}
+	case slices.Contains(GearClasses, class):
+		id = KindOtherGear
+		if slices.Contains(s.Gear, class) {
+			id = KindWeapons
+		}
+	default:
+		id = class
+	}
+	return kindByID(id)
+}
+
+// Decides says what a player would change about an item, given the look ID of the rule that
+// decided about it: a look and, if the rarity of a kind decides whether it shows, that kind.
+func (s Settings) Decides(rule string, item gamedata.Item, rarity string) (look, kind string) {
+	k, ok := s.KindOf(item)
+	if !ok || !slices.Contains(k.Rarities, rarity) {
+		return rule, ""
+	}
+	looks := k.looks(rarity, len(s.Defences))
+	look = looks[0]
+	if k.ID == KindArmour {
+		look = looks[min(slices.Index(s.Defences, defence(item)), len(looks)-1)]
+	}
+	_, _, own := parseKindLook(rule)
+	if rule != look && !own && !strings.HasPrefix(rule, levelLook) {
+		return rule, "" // a single item, or gear with sockets or quality
+	}
+	return look, k.ID
+}
+
+// conditions say which items belong to a kind. Each set needs rules of its own.
+func (s Settings) conditions(k Kind) [][]string {
+	var sets [][]string
+	armour := func(defence string) {
+		sets = append(sets, append([]string{equals("Class", armourClasses...)}, needs(defence)...))
+	}
+	switch k.ID {
+	case KindWeapons:
+		if len(s.Gear) > 0 {
+			sets = append(sets, []string{equals("Class", s.Gear...)})
+		}
+	case KindArmour:
+		for _, defence := range s.Defences {
+			armour(defence)
+		}
+	case KindOtherGear:
+		others := slices.DeleteFunc(slices.Clone(GearClasses), func(class string) bool { return slices.Contains(s.Gear, class) })
+		if len(others) > 0 {
+			sets = append(sets, []string{equals("Class", others...)})
+		}
+		// Some armour has all three defences or none, which no build asks for.
+		for _, defence := range slices.Concat(Defences, []string{"armour+evasion+energy-shield", ""}) {
+			if !slices.Contains(s.Defences, defence) {
+				armour(defence)
+			}
+		}
+	default:
+		sets = append(sets, []string{equals("Class", k.ID)})
+	}
+	return sets
+}
+
+// addChoices puts the rules for the player's choices about kinds between the usual ones.
+func addChoices(s Settings, sections []section) []section {
+	usual := map[string]block{}
+	for _, section := range sections {
+		for _, b := range section.blocks {
+			if _, seen := usual[b.id]; !seen {
+				usual[b.id] = b
+			}
+		}
+	}
+	early := levelRules(s)
+	var late []block // after the rules for sockets and quality, which count more than a plain item's rarity
+	for _, kind := range Kinds {
+		for _, rarity := range kind.Rarities {
+			shown := s.Shows(kind, rarity)
+			own, restyled := s.Changes[KindLook(kind.ID, rarity)]
+			if !s.differs(kind, rarity) && !restyled {
+				continue
+			}
+			looks := kind.looks(rarity, len(s.Defences))
+			for i, conditions := range s.conditions(kind) {
+				b := usual[looks[min(i, len(looks)-1)]]
+				if !kind.Gear {
+					b = own.apply(b)
+					b.id = KindLook(kind.ID, rarity)
+				}
+				b.hide, b.extra = !shown, true
+				b.comment = "your choice: " + kind.Name(rarity)
+				b.when = append(slices.Clone(conditions), "Rarity "+rarity)
+				plain := kind.Gear && (rarity == Normal || rarity == Magic && (kind.ID == KindOtherGear || !shown))
+				if plain {
+					late = append(late, b)
+				} else {
+					early = append(early, b)
+				}
+			}
+			if kind.Gear && rarity == Magic && !shown {
+				omitMagic(sections, kind.ID)
+			}
+		}
+	}
+	for i := range sections {
+		blocks := sections[i].blocks
+		if at := slices.IndexFunc(blocks, func(b block) bool { return b.id == LookPlainMagic }); at >= 0 {
+			sections[i].blocks = slices.Insert(blocks, at, late...)
+		}
+	}
+	choices := section{file: "15-your-choices.filter", notes: []string{"Rarities and levels that you chose for a type of item."}, blocks: early}
+	return slices.Insert(sections, 2, choices) // after single items and currency
+}
+
+// omitMagic leaves out the usual rule that shows magic gear for the build.
+func omitMagic(sections []section, kind string) {
+	for _, section := range sections {
+		for i, b := range section.blocks {
+			if b.id == LookMagicBuild && b.kind == kind {
+				section.blocks[i].omit = true
+			}
+		}
+	}
+}
+
+const levelLook = "levels:" // and the kind: the look ID of rules that only hide
+
+func levelRules(s Settings) []block {
+	var blocks []block
+	for _, kind := range Kinds {
+		rule := s.Kinds[kind.ID]
+		label := strings.ToLower(kind.Label)
+		add := func(comment string, conditions ...string) {
+			blocks = append(blocks, block{id: levelLook + kind.ID, comment: comment, hide: true, extra: true,
+				when: append(conditions, "Rarity Normal Magic Rare")})
+		}
+		for _, conditions := range s.conditions(kind) {
+			for _, limit := range []struct {
+				level              int
+				comment, condition string
+			}{
+				{rule.From, "%s: only from area level %d", "AreaLevel < %d"},
+				{rule.To, "%s: only up to area level %d", "AreaLevel > %d"},
+				{rule.ItemLevel, "%s: only from item level %d", "ItemLevel < %d"},
+			} {
+				if limit.level > 0 {
+					add(fmt.Sprintf(limit.comment, label, limit.level), append(slices.Clone(conditions), fmt.Sprintf(limit.condition, limit.level))...)
+				}
+			}
+		}
+		if rule.Outgrown {
+			for i, flask := range flaskSizes[:len(flaskSizes)-1] {
+				name, level := flask.name+" "+strings.TrimSuffix(kind.ID, "s"), flaskSizes[i+1].level+outgrownAfter
+				add(fmt.Sprintf("%s: outgrown from area level %d", label, level), equals("BaseType", name), fmt.Sprintf("AreaLevel >= %d", level))
+			}
+		}
+	}
+	return blocks
+}
+
+// A flask is outgrown once the next better one has been dropping for this many levels.
+const outgrownAfter = 10
+
+// flaskSizes are the same for life and mana flasks, with the area level from which they drop.
+var flaskSizes = []struct {
+	name  string
+	level int
+}{
+	{"Lesser", 1}, {"Medium", 4}, {"Greater", 10}, {"Grand", 16}, {"Giant", 23},
+	{"Colossal", 30}, {"Gargantuan", 40}, {"Transcendent", 50}, {"Ultimate", 60},
+}
+
+// Name says which rarity of the kind, like "rare rings".
+func (k Kind) Name(rarity string) string {
+	return strings.ToLower(RarityNames[rarity] + " " + k.name())
+}
+
+func (k Kind) name() string {
+	if k.ID == KindOtherGear {
+		return "gear for other builds"
+	}
+	return strings.ToLower(k.Label)
+}
+
+// Hidden says in words what the player's choices about kinds hide.
+func (s Settings) Hidden() []string {
+	var hidden []string
+	for _, rarity := range Rarities {
+		var names []string
+		for _, kind := range Kinds {
+			if slices.Contains(kind.Rarities, rarity) && !s.Shows(kind, rarity) {
+				names = append(names, kind.name())
+			}
+		}
+		if last := len(names) - 1; last >= 0 {
+			words := names[last]
+			if last > 0 {
+				words = strings.Join(names[:last], ", ") + " and " + words
+			}
+			hidden = append(hidden, strings.ToLower(RarityNames[rarity])+" "+words)
+		}
+	}
+	return hidden
+}
+
+// OnlyInKinds reports whether all drops with this look belong to a kind, so that Hidden tells about them.
+func OnlyInKinds(look string) bool {
+	_, _, own := parseKindLook(look)
+	return own || slices.Contains([]string{LookPlainWhite, LookPlainMagic, LookMagicBuild, LookUniqueBuild,
+		LookRareWeapon, LookRareJewellery, LookRare}, look)
+}

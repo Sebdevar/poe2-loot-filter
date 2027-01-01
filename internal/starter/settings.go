@@ -15,14 +15,15 @@ import (
 
 // Settings are the answers a starter filter is made from.
 type Settings struct {
-	Name     string            `json:"name"`
-	Gear     []string          `json:"gear"`     // weapon and off-hand classes for the build
-	Defences []string          `json:"defences"` // the goal first, then the ones that are also fine
-	Hide     string            `json:"hide"`     // one of HideLevels
-	Icon     string            `json:"icon"`     // minimap shape for the build's gear
-	Theme    theme.Theme       `json:"theme"`
-	Changes  map[string]Change `json:"changes"` // to single looks, by look ID
-	Items    map[string]string `json:"items"`   // how to treat single items, by base type: one of Treatments
+	Name     string              `json:"name"`
+	Gear     []string            `json:"gear"`     // weapon and off-hand classes for the build
+	Defences []string            `json:"defences"` // the goal first, then the ones that are also fine
+	Hide     string              `json:"hide"`     // one of HideLevels
+	Icon     string              `json:"icon"`     // minimap shape for the build's gear
+	Theme    theme.Theme         `json:"theme"`
+	Changes  map[string]Change   `json:"changes"` // to single looks, by look ID
+	Items    map[string]string   `json:"items"`   // how to treat single items, by base type: one of Treatments
+	Kinds    map[string]KindRule `json:"kinds"`   // rarities and levels for types of item, by Kind.ID
 }
 
 // The hide levels only concern gear without sockets or quality.
@@ -107,9 +108,14 @@ func (s Settings) check() error {
 	if err := s.checkItems(); err != nil {
 		return err
 	}
+	if err := s.checkKinds(); err != nil {
+		return err
+	}
 	for look, change := range s.Changes {
 		item, single := strings.CutPrefix(look, "item:")
-		if _, known := LookNames[look]; !known && !(single && s.hasRule(item)) {
+		_, known := LookNames[look]
+		_, _, kind := parseKindLook(look)
+		if !known && !kind && !(single && s.hasRule(item)) {
 			return fmt.Errorf("unknown look %q", look)
 		}
 		if err := change.check(); err != nil {

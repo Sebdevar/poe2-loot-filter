@@ -24,7 +24,7 @@ func TestCheck(t *testing.T) {
 		"moved item":      {"Rarity: Currency\nChaos Orb", starter.LookJackpot, false},
 		"nothing special": {"Rarity: Currency\nScroll of Wisdom", starter.LookOther, false},
 	} {
-		got, err := m.Check(CheckRequest{s, test.text})
+		got, err := m.Check(CheckRequest{s, test.text, 65})
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -41,6 +41,10 @@ func TestCheckNamesTheRightLook(t *testing.T) {
 	s := m.Options().Start
 	s.Gear, s.Defences = []string{"Bows", "Quivers"}, []string{"evasion", "armour+evasion"}
 	s.Items = map[string]string{"Gold": starter.TreatOwn}
+	s.Kinds = map[string]starter.KindRule{
+		"Rings": {Show: map[string]bool{starter.Magic: false}}, "Belts": {From: 70}, starter.KindArmour: {To: 20},
+		starter.KindWeapons: {Show: map[string]bool{starter.Normal: true, starter.Magic: false}},
+	}
 	for _, sample := range starter.Samples(s, data) {
 		item := sample.Item
 		rarity := item["Rarity"]
@@ -51,16 +55,16 @@ func TestCheckNamesTheRightLook(t *testing.T) {
 		if item["Sockets"] != "" {
 			text += "Sockets: S\n"
 		}
-		got, err := m.Check(CheckRequest{s, text})
-		if err != nil || got.Drop.Look != sample.Look {
-			t.Errorf("%s: got %q, %v", sample.Look, got.Drop.Look, err)
+		got, err := m.Check(CheckRequest{s, text, 65})
+		if err != nil || got.Drop.Look != editable(sample.Look, sample.Kind, item["Rarity"]) || got.Drop.Kind != sample.Kind {
+			t.Errorf("%s %s: got %+v, %v", sample.Look, sample.Kind, got.Drop, err)
 		}
 	}
 }
 
 func TestCheckThroughCall(t *testing.T) {
 	m, _ := open(t)
-	raw, err := json.Marshal(CheckRequest{m.Options().Start, "Rarity: Rare\nSuperior Volatile Wand\n--------\nQuality: +9%\n--------\nUnidentified"})
+	raw, err := json.Marshal(CheckRequest{m.Options().Start, "Rarity: Rare\nSuperior Volatile Wand\n--------\nQuality: +9%\n--------\nUnidentified", 65})
 	if err != nil {
 		t.Fatal(err)
 	}

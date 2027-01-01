@@ -22,7 +22,6 @@ fieldset { border: 0; margin: 22px 0 0; padding: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 7px; font-weight: 700; }
 .note { flex-basis: 100%; margin: 0 0 8px; color: var(--dim); font-size: 16px; line-height: 1.35; }
 .about { margin-top: 18px; }
-#startOver { margin-top: 0; }
 
 /* the ground */
 .ground {
@@ -120,6 +119,43 @@ input[type=search] { width: 100%; padding: 7px 10px; background: var(--stone-up)
 }
 .main:hover { filter: brightness(1.12); }
 
+/* the three levels, and the grid of rarities */
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 8px; border: 1px solid var(--edge); border-radius: 3px; }
+.levels label { padding: 7px 0; text-align: center; font-weight: 700; }
+.levels label + label { border-left: 1px solid var(--edge); }
+.levels label:hover { background: var(--stone-up); }
+.levels label:has(:checked) { background: var(--fill); box-shadow: inset 0 -3px var(--line); }
+.levels label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.levels input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.carried { margin: 12px 0 0; padding: 8px 12px; background: #1d2022; border-left: 3px solid var(--line); }
+.carried .link, .looks .link { margin: 0; }
+.grid { display: grid; grid-template-columns: 1fr repeat(4, 52px); gap: 5px; align-items: center; max-width: 480px; margin-bottom: 14px; }
+.grid [data-rarity=Normal] { --rarity: #dcdcdc; }
+.grid [data-rarity=Magic] { --rarity: #8aa4f8; }
+.grid [data-rarity=Rare] { --rarity: #f0d675; }
+.grid [data-rarity=Unique] { --rarity: #e88a4c; }
+.grid h3 { grid-column: 1 / -1; margin: 12px 0 0; font-size: 16px; font-weight: 500; color: var(--dim); }
+.grid button { min-height: 31px; padding: 0; border: 0; border-radius: 3px; background: none; }
+.grid .head { color: var(--rarity); font-weight: 700; }
+.grid .cell { border: 1px solid var(--edge); color: var(--dim); font-size: 16px; }
+.grid .cell[aria-pressed=true] { background: color-mix(in oklab, var(--rarity) 26%, #14110d); border-color: var(--rarity); color: var(--rarity); font-weight: 700; }
+.grid .cell:hover, .grid .head:hover { filter: brightness(1.25); }
+.grid .type { text-align: left; }
+.grid .type:disabled { opacity: 1; }
+.grid .type:enabled { text-decoration: underline; text-underline-offset: 3px; }
+.grid .limited::after { content: "by level"; display: block; color: var(--dim); font-size: 15px; line-height: 1; }
+.grid .none { text-align: center; color: var(--dim); }
+.more { grid-column: 1 / -1; padding: 12px 14px; margin-bottom: 6px; background: #1d2022; border-left: 3px solid var(--line); }
+.more .level { display: grid; grid-template-columns: 1fr 76px; gap: 10px; align-items: center; margin-bottom: 6px; }
+.more .looks { margin: 10px 0 0; }
+.more .looks .link { display: block; min-height: 0; padding: 2px 0; text-align: left; }
+input[type=number] { width: 100%; padding: 4px 8px; background: var(--stone-up); border: 1px solid var(--edge); border-radius: 3px; }
+.area { display: flex; gap: 8px; align-items: center; }
+.area output { min-width: 2ch; font-weight: 700; }
+.area input { width: 170px; }
+.foot { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 20px 0 0; }
+fieldset .side { margin: 0 6px 8px 0; }
+
 /* Wide screens have room for all the choices at once. */
 @media (min-width: 1500px) {
   body { grid-template-columns: minmax(0, 1fr) 780px; }
@@ -127,7 +163,9 @@ input[type=search] { width: 100%; padding: 7px 10px; background: var(--stone-up)
   .controls { columns: 2; column-gap: 36px; }
   .controls > .check, .controls > .warnings { column-span: all; }
   .controls fieldset { break-inside: avoid; margin: 0 0 22px; } /* a top margin would vanish in the second column */
-  #panel > h2 + .note, .controls > .warnings { margin-bottom: 18px; }
+  .controls > .warnings { margin-bottom: 18px; }
+  .levels { max-width: 480px; }
+  .carried { margin-bottom: 22px; }
   .finish { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 36px; align-items: center; }
   .finish #summary, .finish #result { grid-column: 1 / -1; margin: 0; }
   .name { margin: 0; }

@@ -30,6 +30,8 @@ For uniques, rares and magic items alike, gear carries the accent exactly when t
 
 ## Single items
 
+Rings, amulets, belts, jewels, flasks and charms share a look for each rarity. In the web page, each type can also have its own look for each rarity, and changes to it win over the shared one.
+
 In the web page, a player can move any item to another currency group, give it its own look, or hide it. Such rules are written first, so nothing else can decide. An own look starts from what the item had before. For gear, a rule for one base type counts for every rarity.
 
 ## Accents

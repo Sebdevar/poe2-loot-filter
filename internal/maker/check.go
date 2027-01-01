@@ -3,6 +3,7 @@ package maker
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Sebdevar/poe2-loot-filter/internal/filter"
@@ -13,8 +14,9 @@ import (
 
 // CheckRequest is an item copied from the game, and the settings of the filter to try it on.
 type CheckRequest struct {
-	Settings starter.Settings `json:"settings"`
-	Text     string           `json:"text"`
+	Settings  starter.Settings `json:"settings"`
+	Text      string           `json:"text"`
+	AreaLevel int              `json:"areaLevel"` // an item does not say where it dropped
 }
 
 // Checked is what the filter does with one real item.
@@ -35,20 +37,24 @@ func (m Maker) Check(request CheckRequest) (Checked, error) {
 	if err != nil {
 		return Checked{}, err
 	}
-	got, err := filter.Explain(text, item.Properties, m.data)
+	file := filter.Parse(text)
+	item.Properties["AreaLevel"] = strconv.Itoa(request.AreaLevel)
+	got, err := file.Explain(item.Properties, m.data)
 	if err != nil {
 		return Checked{}, err
 	}
 	decider, _ := got.Decider() // the last rule matches everything, so there always is one
-	at := slices.IndexFunc(filter.Parse(text).Blocks, func(b filter.Block) bool { return b.Line == decider.Line })
+	at := slices.IndexFunc(file.Blocks, func(b filter.Block) bool { return b.Line == decider.Line })
 	if at < 0 {
 		return Checked{}, fmt.Errorf("no rule decides about %s", item.Name)
 	}
 	base := item.Properties["BaseType"]
 	class := m.data.Items[base].Classes[0]
+	rarity := item.Properties["Rarity"]
+	id, kind := request.Settings.Decides(starter.BlockLooks(request.Settings)[at], m.data.Items[base], rarity)
 	checked := Checked{
 		Drop: Drop{
-			Look: starter.BlockLooks(request.Settings)[at], Name: item.Name, Caption: class,
+			Look: editable(id, kind, rarity), Kind: kind, Rarity: rarity, Name: item.Name, Caption: class,
 			Hidden: got.Result() == "Hide", Label: look.Of(got.Styles, item.Properties["Rarity"], class),
 		},
 		Rule: capital(decider.Comment), Facts: facts(item.Properties, class),

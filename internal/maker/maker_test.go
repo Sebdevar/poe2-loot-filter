@@ -59,7 +59,7 @@ func TestFromOptionsToDownload(t *testing.T) {
 		Drops   []struct{ Group string }
 		Missing string
 	}
-	if message := call(t, m, "preview", send(), &preview); message != "" || preview.Missing == "" || len(preview.Drops) == 0 {
+	if message := call(t, m, "preview", `{"settings": `+send()+`}`, &preview); message != "" || preview.Missing == "" || len(preview.Drops) == 0 {
 		t.Errorf("nothing chosen yet: %q, %+v", message, preview)
 	}
 	var file File
@@ -69,7 +69,7 @@ func TestFromOptionsToDownload(t *testing.T) {
 
 	settings["gear"], settings["defences"] = []string{"Bows"}, []string{"evasion"}
 	settings["theme"] = map[string]any{"accent": "#7b2cbf", "text": map[string]string{"rare": "#ff9ad5"}}
-	if message := call(t, m, "preview", send(), &preview); message != "" || preview.Missing != "" {
+	if message := call(t, m, "preview", `{"settings": `+send()+`}`, &preview); message != "" || preview.Missing != "" {
 		t.Errorf("complete settings: %q, %q", message, preview.Missing)
 	}
 	if message := call(t, m, "download", send(), &file); message != "" {
@@ -87,7 +87,7 @@ func TestChangingOneLook(t *testing.T) {
 	m, _ := open(t)
 	s := m.Options().Start
 	s.Gear, s.Defences = []string{"Bows"}, []string{"evasion"}
-	before, err := m.Preview(s)
+	before, err := m.Preview(PreviewRequest{s, 65})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestChangingOneLook(t *testing.T) {
 	dark, hide := palette.Color{R: 30}, false
 	s.Changes[starter.LookRare] = starter.Change{Text: &dark}
 	s.Changes[starter.LookQuest] = starter.Change{Show: &hide}
-	after, err := m.Preview(s)
+	after, err := m.Preview(PreviewRequest{s, 65})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestSingleItemsInThePreview(t *testing.T) {
 	m, _ := open(t)
 	s := m.Options().Start
 	s.Items = map[string]string{"Chaos Orb": starter.LookJackpot, "Gold": starter.TreatHide}
-	got, err := m.Preview(s)
+	got, err := m.Preview(PreviewRequest{s, 65})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestSingleItemsInThePreview(t *testing.T) {
 func TestCallRefusesNonsense(t *testing.T) {
 	m, _ := open(t)
 	for name, settings := range map[string]string{
-		"preview": `{"hide": "all"}`, "download": `not json`, "explode": `{}`,
+		"preview": `{"settings": {"hide": "all"}}`, "download": `not json`, "explode": `{}`,
 	} {
 		if message := call(t, m, name, settings, new(any)); message == "" {
 			t.Errorf("%s: accepted", name)

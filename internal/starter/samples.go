@@ -11,35 +11,50 @@ import (
 // Sample is a typical drop, to show what a filter does.
 type Sample struct {
 	Look    string // which look it has, unless a rule is wrong
+	Kind    string // whose rarity decides whether it shows, if any
 	Group   string
 	Caption string
 	Item    filter.Item
 }
 
-// Samples has at least one drop for every look the filter can give.
+// The other groups of samples.
+const (
+	groupSingle   = "Single items"
+	groupCurrency = "Currency"
+	groupMore     = "Also shown"
+)
+
+// Samples has at least one drop for every look the filter can give, and for every rarity of every
+// kind. Uniques that are not gear have one example for all.
 func Samples(s Settings, data *gamedata.Data) []Sample {
 	usual := usualItems{s, data}
 	var samples []Sample
-	add := func(look, group, caption, base string, properties ...string) {
+	add := func(sample Sample, base string, properties ...string) {
 		if base == "" {
 			return // nothing in the game fits, for example when every class is for the build
 		}
-		item := filter.Item{"BaseType": base}
+		sample.Item = filter.Item{"BaseType": base}
 		for i := 0; i < len(properties); i += 2 {
-			item[properties[i]] = properties[i+1]
+			sample.Item[properties[i]] = properties[i+1]
 		}
-		samples = append(samples, Sample{look, group, caption, item})
+		samples = append(samples, sample)
 	}
-	const build, single, currency, always, less = "For your build", "Single items", "Currency", "Always worth a look", "Less important"
+	plain := func(group, look, caption, base string, properties ...string) {
+		add(Sample{Look: look, Group: group, Caption: caption}, base, properties...)
+	}
+	ofKind := func(kind, look, caption, base, rarity string) {
+		k, _ := kindByID(kind)
+		add(Sample{Look: look, Kind: kind, Group: k.Group, Caption: caption}, base, "Rarity", rarity)
+	}
 
-	var own string
+	own, ownKind := "", KindWeapons
 	for i, class := range s.Gear {
 		base := usual.ofClass(class)
 		if i == 0 {
 			own = base
 		}
 		if i == len(s.Gear)-1 {
-			add(LookUniqueBuild, build, "Unique", base, "Rarity", "Unique")
+			ofKind(KindWeapons, LookUniqueBuild, "Unique", base, Unique)
 		}
 	}
 	for _, class := range s.Gear[:min(3, len(s.Gear))] {
@@ -47,46 +62,69 @@ func Samples(s Settings, data *gamedata.Data) []Sample {
 		if slices.Contains(OffHands, class) {
 			caption = "Rare off-hand"
 		}
-		add(LookRareWeapon, build, caption, usual.ofClass(class), "Rarity", "Rare")
+		ofKind(KindWeapons, LookRareWeapon, caption, usual.ofClass(class), Rare)
 	}
 	for i, defence := range s.Defences[:min(2, len(s.Defences))] {
 		caption := []string{"Rare armour, your goal", "Rare armour, also fine"}[i]
 		look := []string{LookRareGoal, LookRareFine}[i]
-		add(look, build, caption, usual.boots(defence), "Rarity", "Rare")
+		ofKind(KindArmour, look, caption, usual.boots(defence), Rare)
 	}
 	if own == "" && len(s.Defences) > 0 {
-		own = usual.boots(s.Defences[0])
-		add(LookUniqueBuild, build, "Unique", own, "Rarity", "Unique")
+		own, ownKind = usual.boots(s.Defences[0]), KindArmour
+		ofKind(KindArmour, LookUniqueBuild, "Unique", own, Unique)
 	}
-	add(LookMagicBuild, build, "Magic gear", own, "Rarity", "Magic")
+	ofKind(ownKind, LookMagicBuild, "Magic gear", own, Magic)
+	if ownKind == KindWeapons && len(s.Defences) > 0 {
+		ofKind(KindArmour, LookMagicBuild, "Magic armour", usual.boots(s.Defences[0]), Magic)
+	}
 
 	for _, name := range s.ChangedItems() {
 		if s.hasRule(name) {
-			add(ItemLook(name), single, classOf(data, name), name)
+			plain(groupSingle, ItemLook(name), classOf(data, name), name)
 		}
 	}
 	groups := s.GroupItems()
-	add(LookJackpot, currency, "Jackpot", prefer("Divine Orb", groups[LookJackpot]))
-	add(LookValuable, currency, "Valuable", prefer("Chaos Orb", groups[LookValuable]))
-	add(LookCrafting, currency, "For crafting", prefer("Exalted Orb", groups[LookCrafting]))
+	plain(groupCurrency, LookJackpot, "Jackpot", prefer("Divine Orb", groups[LookJackpot]))
+	plain(groupCurrency, LookValuable, "Valuable", prefer("Chaos Orb", groups[LookValuable]))
+	plain(groupCurrency, LookCrafting, "For crafting", prefer("Exalted Orb", groups[LookCrafting]))
+
+	for _, kind := range Kinds {
+		if kind.Gear {
+			continue
+		}
+		for i, rarity := range kind.Rarities {
+			if rarity == Unique {
+				continue
+			}
+			look := SharedLook(KindLook(kind.ID, rarity))
+			if _, restyled := s.Changes[KindLook(kind.ID, rarity)]; restyled || s.differs(kind, rarity) {
+				look = KindLook(kind.ID, rarity)
+			}
+			name := kind.Name(rarity)
+			ofKind(kind.ID, look, strings.ToUpper(name[:1])+name[1:], usual.ofKind(kind, i), rarity)
+		}
+	}
 
 	other := usual.offBuild()
-	add(LookUnique, always, "Unique for other builds", other, "Rarity", "Unique")
-	add(LookRareJewellery, always, "Rare jewellery", usual.like("Sapphire Ring"), "Rarity", "Rare")
-	add(LookGem, always, "Uncut gem", usual.like("Uncut Skill Gem (Level 9)"))
-	add(LookQuest, always, "Quest item", usual.like("Final Letter"))
+	ofKind(KindOtherGear, LookUnique, "Unique gear for other builds", other, Unique)
+	ofKind(KindOtherGear, LookRare, "Rare gear for other builds", other, Rare)
+	ofKind(KindOtherGear, LookPlainMagic, "Magic gear for other builds", other, Magic)
 
-	add(LookRare, less, "Rare for other builds", other, "Rarity", "Rare")
-	add(LookMagic, less, "Magic flask or jewellery", usual.ofClass("Life Flasks"), "Rarity", "Magic")
-	add(LookMagicUseful, less, "Magic, with sockets or quality", other, "Rarity", "Magic", "Quality", "5")
-	plain := own
-	if plain == "" {
-		plain = other
+	plain(groupMore, LookGem, "Uncut gem", usual.like("Uncut Skill Gem (Level 9)"))
+	plain(groupMore, LookQuest, "Quest item", usual.like("Final Letter"))
+	plain(groupMore, LookMagicUseful, "Magic, with sockets or quality", other, "Rarity", Magic, "Quality", "5")
+	white, whiteKind := own, ownKind
+	if white == "" {
+		white, whiteKind = other, KindOtherGear
 	}
-	add(LookWhiteUseful, less, "White, with sockets or quality", plain, "Rarity", "Normal", "Quality", "5")
-	add(LookOther, less, "Everything else", usual.like("Scroll of Wisdom", "Gold", "Adept Rune"))
-	add(LookPlainMagic, less, "Magic, for other builds", other, "Rarity", "Magic")
-	add(LookPlainWhite, less, "White gear", plain, "Rarity", "Normal")
+	plain(groupMore, LookWhiteUseful, "White, with sockets or quality", white, "Rarity", Normal, "Quality", "5")
+	plain(groupMore, LookOther, "Everything else", usual.like("Scroll of Wisdom", "Gold", "Adept Rune"))
+	if whiteKind != KindOtherGear {
+		ofKind(whiteKind, LookPlainWhite, "White gear for your build", white, Normal)
+	}
+	if other != "" {
+		ofKind(KindOtherGear, LookPlainWhite, "White gear for other builds", other, Normal)
+	}
 	return samples
 }
 
@@ -107,6 +145,24 @@ func (u usualItems) first(match func(gamedata.Item) bool) string {
 
 func (u usualItems) ofClass(class string) string {
 	return u.first(func(item gamedata.Item) bool { return item.Classes[0] == class })
+}
+
+// examples are well known base types, one for each rarity.
+var examples = map[string][]string{
+	"Rings":   {"Iron Ring", "Amethyst Ring", "Sapphire Ring"},
+	"Amulets": {"Crimson Amulet", "Amber Amulet", "Azure Amulet"},
+	"Belts":   {"Rawhide Belt", "Linen Belt", "Wide Belt"},
+	"Jewels":  {"Ruby", "Emerald"},
+	"Charms":  {"Ruby Charm", "Stone Charm"},
+}
+
+// ofKind picks a different example for each rarity: of flasks a weak and a strong one.
+func (u usualItems) ofKind(kind Kind, i int) string {
+	if kind.Outgrows {
+		size := flaskSizes[min(i, 1)*(len(flaskSizes)-1)].name
+		return u.like(size + " " + strings.TrimSuffix(kind.ID, "s"))
+	}
+	return u.like(examples[kind.ID][i])
 }
 
 func (u usualItems) boots(wanted string) string {

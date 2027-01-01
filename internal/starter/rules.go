@@ -22,6 +22,9 @@ type block struct {
 	hide    bool
 	when    []string // conditions, all of which must hold
 	style   style
+	kind    string // for magic gear of the build: which kind it is for
+	extra   bool   // made for a choice about a kind: not a look to edit by itself
+	omit    bool   // has a look to edit, but is not written
 }
 
 // style is how a rule makes a drop look and sound. Zero values are left to the game.
@@ -67,6 +70,7 @@ func rules(s Settings) []section {
 			section.blocks[i] = s.Changes[b.id].apply(b)
 		}
 	}
+	sections = addChoices(s, sections)
 	return slices.DeleteFunc(sections, func(s section) bool { return len(s.blocks) == 0 })
 }
 
@@ -200,13 +204,13 @@ func forBuild(s Settings, id, label, rarity string, look style) []block {
 	var blocks []block
 	if len(s.Gear) > 0 {
 		blocks = append(blocks, block{
-			id: id, comment: label + " weapons and off-hands for the build",
+			id: id, comment: label + " weapons and off-hands for the build", kind: KindWeapons,
 			when: []string{equals("Class", s.Gear...), "Rarity " + rarity}, style: look,
 		})
 	}
 	for _, defence := range s.Defences {
 		blocks = append(blocks, block{
-			id: id, comment: label + " armour for the build: " + defence,
+			id: id, comment: label + " armour for the build: " + defence, kind: KindArmour,
 			when: append([]string{equals("Class", armourClasses...), "Rarity " + rarity}, needs(defence)...), style: look,
 		})
 	}
