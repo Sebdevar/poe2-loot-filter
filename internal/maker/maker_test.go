@@ -201,7 +201,7 @@ func TestImproved(t *testing.T) {
 func TestChangedItemsInThePreview(t *testing.T) {
 	m, _ := open(t)
 	type place struct{ Name, Group, Look string }
-	const currency, more, single = "Currency", "Also shown", "Single items"
+	const currency, more, single = "Currency", "Other items", "Single items"
 	for name, test := range map[string]struct {
 		items map[string]string
 		want  []place

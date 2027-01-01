@@ -21,7 +21,7 @@ type Sample struct {
 const (
 	groupSingle   = "Single items"
 	groupCurrency = "Currency"
-	groupMore     = "Also shown"
+	groupMore     = "Other items"
 )
 
 // Samples has at least one drop for every look the filter can give, and for every rarity of every

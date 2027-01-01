@@ -246,3 +246,19 @@ func TestHiddenInWords(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestOutgrownCountsForAllFlasks(t *testing.T) {
+	start := witch(t)
+	start.Kinds = map[string]KindRule{"Life Flasks": {Outgrown: true, To: 90}} // from an older page
+	hidden := start.WithOutgrown(false)
+	if !hidden.Kinds["Life Flasks"].Outgrown || !hidden.Kinds["Mana Flasks"].Outgrown || len(hidden.Kinds) != 2 {
+		t.Errorf("hidden: %+v", hidden.Kinds)
+	}
+	shown := hidden.WithOutgrown(true)
+	if rule := shown.Kinds["Life Flasks"]; rule.Outgrown || rule.To != 90 || len(shown.Kinds) != 1 {
+		t.Errorf("shown: %+v", shown.Kinds)
+	}
+	if len(start.Kinds) != 1 {
+		t.Error("the settings it was given have changed")
+	}
+}

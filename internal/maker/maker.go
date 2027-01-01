@@ -143,6 +143,12 @@ type StepRequest struct {
 	Step     string           `json:"step"`
 }
 
+// OutgrownRequest shows or hides flasks that are too weak by now.
+type OutgrownRequest struct {
+	Settings starter.Settings `json:"settings"`
+	Show     bool             `json:"show"`
+}
+
 // Found is an item that matches a search.
 type Found struct {
 	Name  string `json:"name"`
@@ -229,7 +235,7 @@ func (m Maker) Preview(s starter.Settings) (Preview, error) {
 	preview.Missing, preview.Problem = sentence(s.CheckBuild()), sentence(s.CheckComplete())
 	file := filter.Parse(text)
 	for _, sample := range starter.Samples(s, m.data) {
-		drops, err := m.drops(s, file, sample)
+		drops, err := m.drops(s, file, sample, preview.Looks)
 		if err != nil {
 			return Preview{}, err
 		}
@@ -433,6 +439,8 @@ func (m Maker) call(name, input string) (any, error) {
 		return ask(input, func(r ChooseRequest) (starter.Settings, error) { return r.Settings.Choose(r.Kinds, r.Rarities, r.Show) })
 	case "step":
 		return ask(input, func(r StepRequest) (starter.Settings, error) { return r.Settings.WithStep(r.Step) })
+	case "outgrown":
+		return ask(input, func(r OutgrownRequest) (starter.Settings, error) { return r.Settings.WithOutgrown(r.Show), nil })
 	case "download":
 		return ask(input, m.Download)
 	}

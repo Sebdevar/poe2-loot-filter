@@ -195,3 +195,32 @@ func TestStepsBelongToBasic(t *testing.T) {
 		t.Errorf("own mix: beyond %q, step %q", got.Beyond, got.Step)
 	}
 }
+
+// Hiding something must not move the other drops in the preview.
+func TestHiddenDropsKeepTheirPlace(t *testing.T) {
+	m, _ := open(t)
+	all, err := ready(m).WithStep(starter.StepAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := preview(t, m, all).Drops
+	for _, kind := range starter.Kinds {
+		for _, rarity := range kind.Rarities {
+			s, err := all.Choose([]string{kind.ID}, []string{rarity}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			after := preview(t, m, s).Drops
+			if len(after) != len(before) {
+				t.Errorf("%s: %d drops instead of %d", kind.Name(rarity), len(after), len(before))
+				continue
+			}
+			for i, drop := range after {
+				old := before[i]
+				if drop.Name != old.Name || drop.Caption != old.Caption || drop.Group != old.Group || drop.Label.Size != old.Label.Size || drop.Label.Text != old.Label.Text {
+					t.Errorf("%s: %s (%s) became %+v, was %+v", kind.Name(rarity), old.Name, old.Caption, drop.Label, old.Label)
+				}
+			}
+		}
+	}
+}

@@ -18,7 +18,7 @@ type span struct {
 
 // drops shows what happens to a sample: once if its level makes no difference, or else
 // once for each range of levels, so the player sees both when it shows and when it is hidden.
-func (m Maker) drops(s starter.Settings, file filter.File, sample starter.Sample) ([]Drop, error) {
+func (m Maker) drops(s starter.Settings, file filter.File, sample starter.Sample, looks map[string]Look) ([]Drop, error) {
 	base := sample.Item["BaseType"]
 	kind, ofKind := s.KindOf(m.data.Items[base])
 	item := ""
@@ -34,19 +34,32 @@ func (m Maker) drops(s starter.Settings, file filter.File, sample starter.Sample
 	if sample.Item["Quality"] != "" {
 		name = "Superior " + name // as the game does
 	}
+	edits := editable(sample.Look, sample.Kind, rarity)
 	var drops []Drop
 	for _, span := range spans {
 		caption := sample.Caption
 		if len(spans) > 1 {
 			caption += ", " + span.words(rule)
 		}
+		label := look.Of(span.got.Styles, rarity, m.data.Items[base].Classes[0])
+		if usual, ok := looks[edits]; ok && span.hidden() {
+			label = ifShown(usual.Values)
+		}
 		drops = append(drops, Drop{
-			Look: editable(sample.Look, sample.Kind, rarity), Kind: sample.Kind, Rarity: rarity,
-			Name: name, Item: item, Group: sample.Group, Caption: caption, Hidden: span.hidden(),
-			Label: look.Of(span.got.Styles, rarity, m.data.Items[base].Classes[0]),
+			Look: edits, Kind: sample.Kind, Rarity: rarity,
+			Name: name, Item: item, Group: sample.Group, Caption: caption, Hidden: span.hidden(), Label: label,
 		})
 	}
 	return drops, nil
+}
+
+// ifShown is how a hidden drop would look. The filter does not say, because hidden drops need no
+// look. In the preview it keeps its size this way, so that hiding one does not move the others.
+func ifShown(c starter.Change) look.Label {
+	return look.Label{
+		Size: *c.Size, Text: look.Paint{Color: *c.Text, Alpha: 255}, Border: look.Paint{Color: *c.Border, Alpha: 255},
+		Background: look.Paint{Color: *c.Background, Alpha: uint8(*c.Solid * 255 / 100)},
+	}
 }
 
 // spans asks the filter itself, so the preview cannot disagree with it.

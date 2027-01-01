@@ -169,6 +169,7 @@ async function start(ask) {
       update();
     },
     setRule: edits.changeKind,
+    showOutgrown: edits.showOutgrown,
     setMagicLevel: edits.setMagicLevel,
     openLook,
   });

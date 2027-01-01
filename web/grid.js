@@ -28,7 +28,7 @@ function more({ id, outgrows, perClass }, { levels, weapons, offHands }) {
     levelRow(id, "to", "Only up to area level", levels),
     levelRow(id, "itemLevel", "Lowest item level", levels),
     perClass ? magicRows(id, [...weapons, ...offHands], levels) : "",
-    outgrows ? element("label", { className: "check" }, box, "Hide flasks you have outgrown") : "",
+    outgrows ? element("label", { className: "check" }, box, "Hide life and mana flasks you have outgrown") : "",
     outgrows ? element("p", { className: "note" }, "A flask is outgrown 10 levels after a better one starts to drop.") : "",
     element("div", { className: "warnings", role: "status" }),
     element("p", { className: "looks" }, "Change how they look and sound:"));
@@ -38,7 +38,7 @@ function more({ id, outgrows, perClass }, { levels, weapons, offHands }) {
 
 /**
  * Fills the grid. Its buttons carry the kind and rarity they are about.
- * Actions: toggle, toggleColumn, toggleKind, setRule, setMagicLevel, openLook.
+ * Actions: toggle, toggleColumn, toggleKind, setRule, showOutgrown, setMagicLevel, openLook.
  */
 export function buildGrid(grid, options, actions) {
   const { kinds, rarities } = options;
@@ -70,7 +70,7 @@ export function buildGrid(grid, options, actions) {
   // When the player is done typing: a 6 on the way to 65 is not a choice.
   grid.addEventListener("change", ({ target }) => {
     const { kind, class: one } = target.dataset;
-    if (target.name === "outgrown") actions.setRule(kind, { outgrown: target.checked });
+    if (target.name === "outgrown") actions.showOutgrown(!target.checked);
     else if (one) actions.setMagicLevel(kind, one, readNumber(target));
     else actions.setRule(kind, { [target.name]: readNumber(target) });
   });
@@ -81,6 +81,16 @@ export function focusKind(grid, kind) {
   const type = grid.querySelector(`.type[data-kind="${CSS.escape(kind)}"]`);
   type.scrollIntoView();
   type.focus();
+}
+
+/** One choice for all flasks. Older filters can have it for only some of them. */
+function showOutgrown(grid, rules) {
+  const boxes = [...grid.querySelectorAll("[name=outgrown]")];
+  const hides = boxes.map(({ dataset }) => Boolean(rules[dataset.kind]?.outgrown));
+  for (const box of boxes) {
+    box.checked = hides.every(Boolean);
+    box.indeterminate = !box.checked && hides.some(Boolean);
+  }
 }
 
 /** Makes the grid show the choices. Only an expert can open a kind. */
@@ -97,6 +107,7 @@ export function showGrid(grid, { gear, kinds: rules }, kinds, { expert, open }) 
     type.ariaExpanded = expert ? String(open === kind) : null;
     type.classList.toggle("limited", kinds[kind].byLevel);
   }
+  showOutgrown(grid, rules);
   for (const part of grid.querySelectorAll(".more")) {
     const kind = part.dataset.more;
     part.hidden = !expert || open !== kind;
@@ -110,8 +121,6 @@ export function showGrid(grid, { gear, kinds: rules }, kinds, { expert, open }) 
     }
     const magic = part.querySelector(".magic");
     if (magic) magic.hidden = !gear.length || !kinds[kind].show.Magic;
-    const outgrown = part.querySelector("[name=outgrown]");
-    if (outgrown) outgrown.checked = Boolean(rule.outgrown);
     showWarnings(part.querySelector(".warnings"), warning ? [warning] : []);
     const list = part.querySelector(".looks");
     list.hidden = !looks?.length;

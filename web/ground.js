@@ -30,11 +30,8 @@ function group(title, drops, selected) {
 }
 
 function sorted(drops, selected, emptyHint) {
-  const groups = Map.groupBy(drops, (drop) => (drop.hidden ? "Hidden" : drop.group));
-  const hidden = groups.get("Hidden");
-  groups.delete("Hidden");
-  if (hidden) groups.set("Hidden", hidden); // always last
-  const sections = [...groups].map(([title, some]) => group(title, some, selected));
+  // Hidden drops stay in their group, so nothing moves away from the player who changes it.
+  const sections = [...Map.groupBy(drops, (drop) => drop.group)].map(([title, some]) => group(title, some, selected));
   return emptyHint ? [element("p", { className: "hint" }, emptyHint), ...sections] : sections;
 }
 

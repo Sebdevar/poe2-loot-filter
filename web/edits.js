@@ -30,6 +30,8 @@ export function createEdits(session, ask) {
     choose: (kinds, rarities, show) => session.change(ask("choose", { settings: session.settings, kinds, rarities, show })),
     /** Hides as much as one of the steps, in place of what the player chose to show. */
     setStep: (step) => session.change(ask("step", { settings: session.settings, step })),
+    /** Shows or hides flasks that are too weak by now, of every type. */
+    showOutgrown: (show) => session.change(ask("outgrown", { settings: session.settings, show })),
     changeKind,
     setMagicLevel: (kind, name, lowest) =>
       changeKind(kind, { magic: { ...session.settings.kinds[kind]?.magic, [name]: lowest } }),

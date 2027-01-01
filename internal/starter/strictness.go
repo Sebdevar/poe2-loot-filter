@@ -71,11 +71,8 @@ func (s Settings) WithStep(id string) (Settings, error) {
 				return s, err
 			}
 		}
-		if kind.Outgrows {
-			s.setOutgrown(kind, Steps[at].outgrown)
-		}
 	}
-	return s, nil
+	return s.WithOutgrown(!Steps[at].outgrown), nil
 }
 
 // Step is the ID of the step that hides the same as these settings, or empty if the player made
@@ -135,10 +132,4 @@ func (s Settings) setShow(look string, show bool) {
 		change.Show = &show
 	}
 	s.setChange(look, change)
-}
-
-func (s Settings) setOutgrown(kind Kind, hide bool) {
-	rule := s.Kinds[kind.ID]
-	rule.Outgrown = hide
-	s.setRule(kind.ID, rule)
 }

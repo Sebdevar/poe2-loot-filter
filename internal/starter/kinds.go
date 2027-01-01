@@ -265,6 +265,22 @@ func (s Settings) setChange(look string, change Change) {
 	s.Changes[look] = change
 }
 
+// WithOutgrown shows or hides the versions that are too weak by now, for every kind that has them.
+func (s Settings) WithOutgrown(show bool) Settings {
+	s.Kinds = maps.Clone(s.Kinds)
+	if s.Kinds == nil {
+		s.Kinds = map[string]KindRule{}
+	}
+	for _, kind := range Kinds {
+		if kind.Outgrows {
+			rule := s.Kinds[kind.ID]
+			rule.Outgrown = !show
+			s.setRule(kind.ID, rule)
+		}
+	}
+	return s
+}
+
 // forgetShow removes an older choice about looks that only rare gear of this kind has.
 // The new choice replaces it.
 func (s Settings) forgetShow(k Kind, rarity string) {
